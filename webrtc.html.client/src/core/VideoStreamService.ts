@@ -119,6 +119,33 @@ export default class VideoStreamService implements WebSocketClientListener {
         return this.sharedOwner;
     }
 
+    public toogleLocalVideo(): boolean {
+        let enabled = true;
+        if (this.localVideoStream) {
+            let tracks = this.localVideoStream.stream.getTracks();
+            for (let track of tracks) {
+                if (track.kind == "video") {
+                    track.enabled = !track.enabled;
+                    enabled = track.enabled;
+                }
+            }
+        }
+        return enabled;
+    }
+    public toogleLocalAudio(): boolean {
+        let enabled = true;
+        if (this.localVideoStream) {
+            let tracks = this.localVideoStream.stream.getTracks();
+            for (let track of tracks) {
+                if (track.kind == "audio") {
+                    track.enabled = !track.enabled;
+                    enabled = track.enabled;
+                }
+            }
+        }
+        return enabled;
+    }
+
     private initRTCPeerConnection(videoStream: VideoStream) {
         this.pc = new RTCPeerConnection();
         this.pc.ontrack = (event) => {

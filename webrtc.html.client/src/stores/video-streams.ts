@@ -8,7 +8,9 @@ export const useVideoStreamsStore = defineStore('videoStreams', {
       videoStreams: [] as VideoStream[],
       sharedVideoStream: null as VideoStream | null,
       serviceError: null as string | null,
-      shareOwner: false
+      shareOwner: false,
+      mute: false,
+      videoOff: false
     }
   },
   actions: {
@@ -19,6 +21,12 @@ export const useVideoStreamsStore = defineStore('videoStreams', {
     stopShare() {
       VideoStreamService.getInstance().stopShare();
       this.shareOwner = false;
+    },
+    toogleLocalVideo() {
+      this.videoOff = !VideoStreamService.getInstance().toogleLocalVideo();
+    },
+    toogleLocalAudio() {
+      this.mute = !VideoStreamService.getInstance().toogleLocalAudio();
     }
   }
 })
