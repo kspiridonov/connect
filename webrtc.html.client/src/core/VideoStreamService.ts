@@ -187,8 +187,8 @@ export default class VideoStreamService implements WebSocketClientListener {
         }
     }
     private initWebSocketClient() {
-        //this.ws = new WebSocketClient(`wss://${window.location.host}/webrtc`);
-        this.ws = new WebSocketClient(`wss://127.0.0.1:8081/webrtc`);
+        this.ws = new WebSocketClient(`wss://${window.location.host}/webrtc`);
+        //this.ws = new WebSocketClient(`wss://127.0.0.1:8081/webrtc`);
         this.ws.addListener(this);
     }
     private getVideoStreamById(id: string): VideoStream | null {
