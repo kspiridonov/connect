@@ -1,7 +1,7 @@
 export default class VideoStream {
     readonly stream: MediaStream;
     readonly isLocal: boolean;
-    readonly isShared: boolean;
+    isShared: boolean;
     constructor(stream: MediaStream, isLocal: boolean = false, isShared: boolean = false) {
         this.stream = stream;
         this.isLocal = isLocal;

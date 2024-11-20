@@ -2,6 +2,7 @@ package webrtc_routes_manager
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -37,6 +38,7 @@ type WebRTCRoutesManager struct {
 	listLock        sync.RWMutex
 	peerConnections []peerConnectionState
 	trackLocals     map[string]*webrtc.TrackLocalStaticRTP
+	sharedStreamId  string
 }
 
 func NewWebRTCRoutesManager() (*WebRTCRoutesManager, error) {
@@ -62,6 +64,10 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 
 	// When this frame returns close the Websocket
 	defer c.Close() //nolint
+
+	if w.sharedStreamId != "" {
+		w.sendSharedStreamId(w.sharedStreamId, c)
+	}
 
 	// Create new PeerConnection
 	peerConnection, err := webrtc.NewPeerConnection(webrtc.Configuration{})
@@ -179,6 +185,8 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 			}
 		case "openshare":
 			{
+				w.sharedStreamId = message.Data
+				w.sendSharedStreamIdToAll(fmt.Sprintf("%v", message.Data))
 				for _, typ := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo} {
 					if _, err := peerConnection.AddTransceiverFromKind(typ, webrtc.RTPTransceiverInit{
 						Direction: webrtc.RTPTransceiverDirectionRecvonly,
@@ -192,6 +200,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 			}
 		case "closeshare":
 			{
+				w.sharedStreamId = ""
 				w.signalPeerConnections()
 			}
 		}
@@ -316,6 +325,26 @@ func (w *WebRTCRoutesManager) signalPeerConnections() {
 		if !attemptSync() {
 			break
 		}
+	}
+}
+
+func (w *WebRTCRoutesManager) sendSharedStreamIdToAll(sharedStreamId string) {
+	for i := range w.peerConnections {
+		if err := w.peerConnections[i].websocket.WriteJSON(&websocketMessage{
+			Event: "sharedStreamId",
+			Data:  sharedStreamId,
+		}); err != nil {
+			l.Log.Error("Error to send share track id.", err)
+		}
+	}
+}
+
+func (w *WebRTCRoutesManager) sendSharedStreamId(sharedStreamId string, websocket *threadSafeWriter) {
+	if err := websocket.WriteJSON(&websocketMessage{
+		Event: "sharedStreamId",
+		Data:  sharedStreamId,
+	}); err != nil {
+		l.Log.Error("Error to send share track id.", err)
 	}
 }
 

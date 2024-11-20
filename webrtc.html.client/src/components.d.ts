@@ -11,7 +11,6 @@ declare module 'vue' {
     HelloWorld: typeof import('./components/HelloWorld.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    Video: typeof import('./components/Video.vue')['default']
     VideoItem: typeof import('./components/VideoItem.vue')['default']
   }
 }

@@ -1,131 +1,25 @@
 <!DOCTYPE html>
-<html>
-<!--
-    SPDX-FileCopyrightText: 2023 The Pion community <https://pion.ly>
-    SPDX-License-Identifier: MIT
-  -->
+<html lang="en">
 
 <head>
-  <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="anonymous">
+  <link rel="preload" as="style" onload="this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700;900&display=swap">
+  <link rel="preload" as="font" type="font/eot" href="/assets/materialdesignicons-webfont-CSr8KVlo.eot" crossorigin="anonymous">
+  <link rel="preload" as="font" type="font/woff2" href="/assets/materialdesignicons-webfont-Dp5v-WZN.woff2" crossorigin="anonymous">
+  <link rel="preload" as="font" type="font/woff" href="/assets/materialdesignicons-webfont-PXm3-2wK.woff" crossorigin="anonymous">
+  <link rel="preload" as="font" type="font/ttf" href="/assets/materialdesignicons-webfont-B7mPwVP_.ttf" crossorigin="anonymous">
+
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome to Vuetify 3</title>
+    <!--script src="node_modules/source-map-support/browser-source-map-support.js"></script>
+    <script>sourceMapSupport.install();</script-->
+  <script type="module" crossorigin src="/assets/index-C6syXYf8.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-C3GC6RVj.css">
 </head>
-
 <body>
-  <h3> Local Video </h3>
-  <video id="localVideo" width="160" height="120" autoplay muted></video> <br />
-  <video id="localVideoShare" width="160" height="120" autoplay muted></video> <br />
-
-  <h3> Remote Video </h3>
-  <div id="remoteVideos"></div> <br />
-
-  <h3> Logs </h3>
-  <div id="logs"></div>
-  <button onclick="share()">Share screen</button>
-  <button onclick="stopShare()">Stop Share</button>
-
-
+    <div id="app"></div>
 </body>
-
-<script>
-  let pc = new RTCPeerConnection();
-  let ws = null;
-  let streamShare = null;
-  let sender = null;
-  function share() {
-    navigator.mediaDevices.getDisplayMedia({
-      video: {
-        cursor: 'always'
-      }
-    }).then(_streamShare => {
-      streamShare = _streamShare
-      document.getElementById('localVideoShare').srcObject = streamShare
-      streamShare.getTracks().forEach(track => sender = pc.addTrack(track, streamShare))
-      ws.send(JSON.stringify({ event: 'openshare', data: "" }))
-    });
-  }
-  function stopShare() {
-    if (streamShare && sender) {
-      pc.removeTrack(sender);
-      pc.remove
-      // videoElem.srcObject = null;
-      ws.send(JSON.stringify({ event: 'closeshare', data: "" }))
-      sender = null;
-      streamShare = null;
-      document.getElementById('localVideoShare').srcObject = null;
-    }
-  }
-  navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-    .then(stream => {
-      pc.ontrack = function (event) {
-        if (event.track.kind === 'audio') {
-          return
-        }
-
-        let el = document.createElement(event.track.kind)
-        el.srcObject = event.streams[0]
-        el.autoplay = true
-        el.controls = true
-        document.getElementById('remoteVideos').appendChild(el)
-
-        event.track.onmute = function (event) {
-          el.play()
-        }
-
-        event.streams[0].onremovetrack = ({ track }) => {
-          if (el.parentNode) {
-            el.parentNode.removeChild(el)
-          }
-        }
-      }
-
-      document.getElementById('localVideo').srcObject = stream
-      stream.getTracks().forEach(track => pc.addTrack(track, stream))
-
-      ws = new WebSocket(`wss://${window.location.host}/webrtc`);
-      pc.onicecandidate = e => {
-        if (!e.candidate) {
-          return
-        }
-
-        ws.send(JSON.stringify({ event: 'candidate', data: JSON.stringify(e.candidate) }))
-      }
-
-      ws.onclose = function (evt) {
-        window.alert("Websocket has closed")
-      }
-
-      ws.onmessage = function (evt) {
-        let msg = JSON.parse(evt.data)
-        if (!msg) {
-          return console.log('failed to parse msg')
-        }
-
-        switch (msg.event) {
-          case 'offer':
-            let offer = JSON.parse(msg.data)
-            if (!offer) {
-              return console.log('failed to parse answer')
-            }
-            pc.setRemoteDescription(offer)
-            pc.createAnswer().then(answer => {
-              pc.setLocalDescription(answer)
-              ws.send(JSON.stringify({ event: 'answer', data: JSON.stringify(answer) }))
-            })
-            return
-
-          case 'candidate':
-            let candidate = JSON.parse(msg.data)
-            if (!candidate) {
-              return console.log('failed to parse candidate')
-            }
-
-            pc.addIceCandidate(candidate)
-        }
-      }
-
-      ws.onerror = function (evt) {
-        console.log("ERROR: " + evt.data)
-      }
-    }).catch(window.alert)
-</script>
 
 </html>

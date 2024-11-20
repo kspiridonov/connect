@@ -7,6 +7,7 @@ import { Store } from 'pinia';
 class VideoStreamsStorageUpdater implements VideoStreamServiceListener {
     store: Store<"videoStreams", {
         videoStreams: VideoStream[];
+        sharedVideoStream: VideoStream | null;
         serviceError: string | null;
     }, {}, {}>;
     constructor() {
@@ -23,10 +24,10 @@ class VideoStreamsStorageUpdater implements VideoStreamServiceListener {
         this.store.videoStreams.splice(this.store.videoStreams.indexOf(videoStream), 1);
     }
     sharedVideoStreamAdded(videoStream: VideoStream): void {
-        throw new Error('Method not implemented.');
+        this.store.sharedVideoStream = videoStream;
     }
     sharedVideoStreamRemoved(videoStream: VideoStream): void {
-        throw new Error('Method not implemented.');
+        this.store.sharedVideoStream = null;
     }
     serviceError(error: any): void {
         this.store.serviceError = `${error}`;
@@ -35,6 +36,7 @@ class VideoStreamsStorageUpdater implements VideoStreamServiceListener {
 }
 export function useVideoStreams() {
     let videoStreamUpdater = new VideoStreamsStorageUpdater();
+    let store = useVideoStreamsStore();
     onMounted(() => {
         VideoStreamService.getInstance().addListener("videoStreamUpdater", videoStreamUpdater);
         VideoStreamService.getInstance().start();
@@ -43,4 +45,5 @@ export function useVideoStreams() {
         VideoStreamService.getInstance().removeListener("videoStreamUpdater");
         VideoStreamService.getInstance().stop();
     });
+    return { share: store.share }
 }

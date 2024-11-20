@@ -1,10 +1,21 @@
 <template>
-  <v-container :style="{ alignContent: 'center' }">
+  <v-container :style="{ alignContent: 'center' }" v-if="!isShareMode">
     <v-row justify="center">
       <v-col align-self="center" v-for="stream in store.videoStreams" :key="stream.getId()" :cols="cols"
         :style="{ padding: 1 + 'px', width: videoWidth + 'px', height: videoHeight + 'px' }">
-        <video-item :stream="stream"></video-item>
+        <video-item :stream="stream" :controls="false"></video-item>
       </v-col>
+    </v-row>
+  </v-container>
+  <v-container :style="{ alignContent: 'center' }" v-else>
+    <v-row justify="center">
+      <v-col align-self="center" v-for="stream in store.videoStreams" :key="stream.getId()" :cols="1"
+        :style="{ padding: 1 + 'px', height: '100px' }">
+        <video-item :stream="stream" :controls="false"></video-item>
+      </v-col>
+    </v-row>
+    <v-row justify="center" v-if="store.sharedVideoStream != null" :style="{ padding: 1 + 'px', height: sharedVideoHeight + 'px' }">
+      <video-item :stream="store.sharedVideoStream" :controls="true" :full-width="false" :object-fit="'contain'"></video-item>
     </v-row>
   </v-container>
 </template>
@@ -32,4 +43,10 @@ const videoHeight = computed<number>(() => {
   let numOfRows = Math.ceil(numOfVideos.value / numInRow);
   return (height.value - 110) / numOfRows;
 })
+const sharedVideoHeight = computed<number>(() => {
+  return (height.value - 210);
+})
+const isShareMode = computed<boolean>(() => {
+  return store.sharedVideoStream != null;
+});
 </script>

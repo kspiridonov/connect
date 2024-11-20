@@ -14,6 +14,10 @@ export default class VideoStreamService implements WebSocketClientListener {
     private ws?: WebSocketClient;
     private localVideoStream?: VideoStream;
     private videoStreams: Map<string, VideoStream> = new Map<string, VideoStream>();
+    private sharedOwner = false;
+    private sharedVideoStreamId: string | null = null;
+    private sharedVideoStream: VideoStream | null = null;
+    private sharedSender: RTCRtpSender | null = null;
     private constructor() {
         this.listeners = new Map<string, VideoStreamServiceListener>();
     }
@@ -41,11 +45,11 @@ export default class VideoStreamService implements WebSocketClientListener {
         }
     }
     public async start() {
-        console.info(`Startting video stream service...`);
+        console.info(`Starting video stream service...`);
         if (!this.started && !this.starting) {
             this.starting = true;
             try {
-                let stream: MediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                let stream: MediaStream = await navigator.mediaDevices.getUserMedia({ video: { echoCancellation: true, noiseSuppression: true }, audio: true });
                 let videoStream: VideoStream = new VideoStream(stream, true);
                 this.videoStreams.set(videoStream.getId(), videoStream);
                 this.localVideoStream = videoStream;
@@ -70,6 +74,39 @@ export default class VideoStreamService implements WebSocketClientListener {
         this.pc = new RTCPeerConnection();
     }
 
+    public share() {
+        navigator.mediaDevices.getDisplayMedia({
+            video: {
+                echoCancellation: true,
+                noiseSuppression: true
+            }
+        }).then(_sharedStream => {
+            this.sharedVideoStream = new VideoStream(_sharedStream, true, true);
+            _sharedStream.getTracks().forEach(track => {
+                this.sharedSender = this.pc.addTrack(track, _sharedStream);
+            })
+            this.sharedVideoStreamId = _sharedStream.id;
+            this.ws?.sendMessage(JSON.stringify({ event: 'openshare', data: `${this.sharedVideoStreamId}` }));
+            this.fireSharedVideoStreamAdded(this.sharedVideoStream);
+        });
+    }
+
+    public stopShare() {
+        if (this.sharedVideoStream && this.sharedSender) {
+            this.sharedSender.track?.stop();
+            this.pc.removeTrack(this.sharedSender);
+            this.ws?.sendMessage(JSON.stringify({ event: 'closeshare', data: "" }));
+            this.fireSharedVideoStreamRemoved(this.sharedVideoStream);
+            this.sharedVideoStreamId = null;
+            this.sharedSender = null;
+            this.sharedVideoStream = null;
+            this.sharedOwner = false;
+        }
+    }
+    public isShareOwner() {
+        return this.sharedOwner;
+    }
+
     private initRTCPeerConnection(videoStream: VideoStream) {
         this.pc = new RTCPeerConnection();
         this.pc.ontrack = (event) => {
@@ -78,15 +115,26 @@ export default class VideoStreamService implements WebSocketClientListener {
             }
             let stream = event.streams[0];
             stream.onremovetrack = ({ track }) => {
-                let videoStream = this.getVideoStreamById(stream.id);
-                if (videoStream) {
-                    this.videoStreams.delete(videoStream.getId());
-                    this.fireVideoStreamRemoved(videoStream);
+                let _videoStream = this.getVideoStreamById(stream.id);
+                if (_videoStream != null) {
+                    if (stream.id == this.sharedVideoStreamId) {
+                        this.fireSharedVideoStreamRemoved(_videoStream);
+                        this.sharedVideoStream = null;
+                    } else {
+                        this.videoStreams.delete(_videoStream.getId());
+                        this.fireVideoStreamRemoved(_videoStream);
+                    }
                 }
             }
             let videoStream = new VideoStream(stream);
-            this.videoStreams.set(videoStream.getId(), videoStream);
-            this.fireVideoStreamAdded(videoStream);
+            if (stream.id == this.sharedVideoStreamId) {
+                videoStream.isShared = true;
+                this.sharedVideoStream = videoStream;
+                this.fireSharedVideoStreamAdded(videoStream);
+            } else {
+                this.videoStreams.set(videoStream.getId(), videoStream);
+                this.fireVideoStreamAdded(videoStream);
+            }
         }
         videoStream.stream.getTracks().forEach(track => this.pc.addTrack(track, videoStream.stream));
         let self = this;
@@ -108,11 +156,24 @@ export default class VideoStreamService implements WebSocketClientListener {
         for (let item of this.videoStreams) {
             if (item[0] == id) return item[1];
         }
+        if (id == this.sharedVideoStreamId) {
+            return this.sharedVideoStream;
+        }
         return null;
     }
     private fireServiceError(error: Error) {
         for (let item of this.listeners) {
             item[1].serviceError(error);
+        }
+    }
+    private fireSharedVideoStreamAdded(videoStream: VideoStream) {
+        for (let item of this.listeners) {
+            item[1].sharedVideoStreamAdded(videoStream);
+        }
+    }
+    private fireSharedVideoStreamRemoved(videoStream: VideoStream) {
+        for (let item of this.listeners) {
+            item[1].sharedVideoStreamRemoved(videoStream);
         }
     }
     private fireVideoStreamAdded(videoStream: VideoStream) {
@@ -172,7 +233,7 @@ export default class VideoStreamService implements WebSocketClientListener {
                     this.pc.setLocalDescription(answer)
                     this.ws?.sendMessage(JSON.stringify({ event: 'answer', data: JSON.stringify(answer) }));
                 })
-                return
+                return;
 
             case 'candidate':
                 let candidate = JSON.parse(msg.data)
@@ -181,6 +242,16 @@ export default class VideoStreamService implements WebSocketClientListener {
                 }
 
                 this.pc.addIceCandidate(candidate)
+                return;
+            case 'sharedStreamId':
+                let sharedStreamId = msg.data;
+                console.debug(`Shared stream id arrived from server: ${sharedStreamId}`);
+                if (!this.sharedOwner) {
+                    this.sharedVideoStreamId = sharedStreamId;
+                } else {
+                    console.debug('This is share owner. Just skip set shared stream id.');
+                }
+                return;
         }
     }
     wsError(error: any): void {

@@ -3,7 +3,7 @@ import WebSocketClientListener from "./WebSocketClientListener";
 export default class WebSocketClient {
     ws?: WebSocket;
     listeners: Array<WebSocketClientListener> = new Array<WebSocketClientListener>();
-    firstTime: boolean = false;
+    firstTime: boolean = true;
     uri: string;
     opened: boolean = false;
     constructor(uri: string) {
@@ -66,14 +66,15 @@ export default class WebSocketClient {
             this.fireWsClosed();
             setTimeout(() => {
                 this.connect(this.uri);
-            }, 3000);
+            }, 10000);
         }
         this.ws.onerror = (ev: any) => {
             this.fireWsError(ev);
             if (!this.opened) {
+                this.closeWs();
                 setTimeout(() => {
                     this.connect(this.uri);
-                }, 3000);
+                }, 10000);
             }
         }
     }
@@ -84,7 +85,7 @@ export default class WebSocketClient {
     }
     private fireWsReOpened() {
         for (var listener of this.listeners) {
-            listener.wsOpened();
+            listener.wsReOpened();
         }
     }
     private fireWsMessage(message: any) {
@@ -101,5 +102,15 @@ export default class WebSocketClient {
         for (var listener of this.listeners) {
             listener.wsError(error);
         }
+    }
+    private closeWs() {
+        if (this.ws) {
+            this.ws.onopen = null;
+            this.ws.onerror = null;
+            this.ws.onmessage = null;
+            this.ws.onclose = null;
+            this.ws.close();
+        }
+
     }
 }
