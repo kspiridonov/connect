@@ -1,5 +1,5 @@
 <template>
-    <video :controls="controls" autoplay="true" :src-object.prop.camel="stream.stream"
+    <video :muted="stream.isLocal" :controls="controls" autoplay="true" :src-object.prop.camel="stream.stream"
         :style="{ width: fullWidth == true ? (100 + '%') : (undefined), height: 100 + '%', background: 'black', borderRadius: 10 + 'px', objectFit: objectFit}"></video>
 </template>
 <script setup lang="ts">

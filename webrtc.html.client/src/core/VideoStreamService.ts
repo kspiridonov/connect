@@ -49,7 +49,19 @@ export default class VideoStreamService implements WebSocketClientListener {
         if (!this.started && !this.starting) {
             this.starting = true;
             try {
-                let stream: MediaStream = await navigator.mediaDevices.getUserMedia({ video: { echoCancellation: true, noiseSuppression: true }, audio: true });
+                let stream: MediaStream = await navigator.mediaDevices.getUserMedia({
+                    video:
+                    {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                    },
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                    },
+                });
                 let videoStream: VideoStream = new VideoStream(stream, true);
                 this.videoStreams.set(videoStream.getId(), videoStream);
                 this.localVideoStream = videoStream;
