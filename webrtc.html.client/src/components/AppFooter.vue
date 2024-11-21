@@ -8,7 +8,7 @@
         </v-col>
         <v-col>
           <v-btn icon="mdi-monitor-arrow-down-variant" @click="store.share" rounded="xl" size="x-large" style="margin-right: 10px;" v-if="store.sharedVideoStream==null"></v-btn>
-          <v-btn icon="mdi-stop" color="red" @click="store.stopShare" rounded="xl" size="x-large" v-if="isShareOwner"></v-btn>
+          <v-btn icon="mdi-stop" color="red" @click="store.stopShare" rounded="xl" size="x-large" v-if="isShareOwner && store.sharedVideoStream!=null"></v-btn>
         </v-col>
         <v-col></v-col>
         <!--v-col cols="4"><v-btn @click="store.stopShare" v-if="isShareOwner">Stop share screen</v-btn></v-col-->
