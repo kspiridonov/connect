@@ -164,7 +164,7 @@ export default class VideoStreamService implements WebSocketClientListener {
                     audioState: this.localVideoStream.audioState as number
                 })
             }));
-           // this.fireVideoStreamUpdated(this.localVideoStream);
+            // this.fireVideoStreamUpdated(this.localVideoStream);
         }
         return enabled;
     }
@@ -280,6 +280,16 @@ export default class VideoStreamService implements WebSocketClientListener {
     }
     wsReOpened(): void {
         console.debug('Ws reopened');
+        if (this.localVideoStream) {
+            this.ws?.sendMessage(JSON.stringify({
+                event: 'updateStreamState',
+                data: JSON.stringify({
+                    id: this.localVideoStream.getId(),
+                    videoEnabled: this.localVideoStream.isVideoEnabled,
+                    audioState: this.localVideoStream.audioState as number
+                })
+            }));
+        }
     }
     wsClosed(): void {
         console.debug('Ws closed');
