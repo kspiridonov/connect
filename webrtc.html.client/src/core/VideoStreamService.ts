@@ -1,6 +1,6 @@
 import Settings from "@/settings/Settings";
 import VideoStreamServiceListener from "./VideoStreamServiceListener";
-import VideoStream from "./VideoStream";
+import VideoStream, { AudioState } from "./VideoStream";
 import WebSocketClient from "./websocket/WebSocketClient";
 import WebSocketClientListener from "./websocket/WebSocketClientListener";
 
@@ -129,6 +129,15 @@ export default class VideoStreamService implements WebSocketClientListener {
                     enabled = track.enabled;
                 }
             }
+            this.localVideoStream.isVideoEnabled = enabled;
+            this.ws?.sendMessage(JSON.stringify({
+                event: 'updateStreamState',
+                data: JSON.stringify({
+                    id: this.localVideoStream.getId(),
+                    videoEnabled: this.localVideoStream.isVideoEnabled,
+                    audioState: this.localVideoStream.audioState as number
+                })
+            }));
         }
         return enabled;
     }
@@ -142,6 +151,20 @@ export default class VideoStreamService implements WebSocketClientListener {
                     enabled = track.enabled;
                 }
             }
+            if (enabled) {
+                this.localVideoStream.audioState = AudioState.Enabled;
+            } else {
+                this.localVideoStream.audioState = AudioState.Disabled;
+            }
+            this.ws?.sendMessage(JSON.stringify({
+                event: 'updateStreamState',
+                data: JSON.stringify({
+                    id: this.localVideoStream.getId(),
+                    videoEnabled: this.localVideoStream.isVideoEnabled,
+                    audioState: this.localVideoStream.audioState as number
+                })
+            }));
+           // this.fireVideoStreamUpdated(this.localVideoStream);
         }
         return enabled;
     }
@@ -173,6 +196,7 @@ export default class VideoStreamService implements WebSocketClientListener {
             } else {
                 this.videoStreams.set(videoStream.getId(), videoStream);
                 this.fireVideoStreamAdded(videoStream);
+                this.ws?.sendMessage(JSON.stringify({ event: 'requestStreamState', data: JSON.stringify({ id: stream.id }) }))
             }
         }
         videoStream.stream.getTracks().forEach(track => this.pc.addTrack(track, videoStream.stream));
@@ -223,6 +247,11 @@ export default class VideoStreamService implements WebSocketClientListener {
     private fireVideoStreamRemoved(videoStream: VideoStream) {
         for (let item of this.listeners) {
             item[1].videoStreamRemoved(videoStream);
+        }
+    }
+    private fireVideoStreamUpdated(videoStream: VideoStream) {
+        for (let item of this.listeners) {
+            item[1].videoStreamUpdated(videoStream);
         }
     }
     private fireServiceStarted() {
@@ -289,6 +318,24 @@ export default class VideoStreamService implements WebSocketClientListener {
                     this.sharedVideoStreamId = sharedStreamId;
                 } else {
                     console.debug('This is share owner. Just skip set shared stream id.');
+                }
+                return;
+            case 'updateStreamState':
+                let streamState = JSON.parse(msg.data);
+                console.debug(`Update stream state from server: ${JSON.stringify(streamState)}`);
+                let foundedStream = this.getVideoStreamById(streamState["id"]);
+                let videoEnabled = streamState["videoEnabled"] as boolean
+                let audioStateNum = streamState["audioState"] as number
+                if (foundedStream) {
+                    foundedStream.setVideoEnabled(videoEnabled);
+                    let audioState = AudioState.Enabled;
+                    if (audioStateNum == 1) {
+                        audioState = AudioState.Speaking;
+                    } else if (audioStateNum == 2) {
+                        audioState = AudioState.Disabled
+                    }
+                    foundedStream.setAudioState(audioState);
+                    this.fireVideoStreamUpdated(foundedStream);
                 }
                 return;
         }

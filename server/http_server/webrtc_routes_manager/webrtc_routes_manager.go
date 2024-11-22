@@ -10,6 +10,7 @@ import (
 	l "ksp/connect/logger"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"github.com/gorilla/websocket"
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v3"
@@ -33,16 +34,39 @@ type peerConnectionState struct {
 	websocket      *threadSafeWriter
 }
 
+type AudioState int
+
+const (
+	AudioStateEnabled  AudioState = 0
+	AudioStateSpeaking AudioState = 1
+	AudioStateDisabled AudioState = 2
+)
+
+type StreamState struct {
+	Id           string     `json:"id"`
+	VideoEnabled bool       `json:"videoEnabled"`
+	AudioState   AudioState `json:"audioState"`
+}
+
+type RequestStreamState struct {
+	Id string `json:"id"`
+}
+
 type WebRTCRoutesManager struct {
 	// lock for peerConnections and trackLocals
 	listLock        sync.RWMutex
 	peerConnections []peerConnectionState
 	trackLocals     map[string]*webrtc.TrackLocalStaticRTP
+	streamsState    map[string]*StreamState
 	sharedStreamId  string
+	validate        *validator.Validate
 }
 
 func NewWebRTCRoutesManager() (*WebRTCRoutesManager, error) {
-	return &WebRTCRoutesManager{trackLocals: map[string]*webrtc.TrackLocalStaticRTP{}}, nil
+	return &WebRTCRoutesManager{
+		trackLocals:  map[string]*webrtc.TrackLocalStaticRTP{},
+		streamsState: map[string]*StreamState{},
+		validate:     validator.New(validator.WithRequiredStructEnabled())}, nil
 }
 
 func (w *WebRTCRoutesManager) SetRoutes(router *gin.Engine) {
@@ -203,6 +227,46 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 				w.sharedStreamId = ""
 				w.signalPeerConnections()
 			}
+		case "updateStreamState":
+			//TODO rewrite json validation
+			streamState := &StreamState{}
+			if err := json.Unmarshal([]byte(message.Data), streamState); err != nil {
+				l.Log.Errorf("Error parse updatestate json: %s", err, message.Data)
+			} else {
+				if streamState.Id != "" {
+					if _, ok := w.streamsState[streamState.Id]; ok {
+						w.streamsState[streamState.Id] = streamState
+						w.sendStreamStateToAll(*streamState)
+					} else {
+						l.Log.Warningf("Stream with id: %s don't exists in local chache", streamState.Id)
+					}
+
+				}
+			}
+		case "requestStreamState":
+			{
+				requestStreamState := RequestStreamState{}
+				if err := json.Unmarshal([]byte(message.Data), &requestStreamState); err != nil {
+					l.Log.Errorf("Error parse reqstreamstate json: %s", err, message.Data)
+				} else if requestStreamState.Id != "" {
+					streamState, ok := w.streamsState[requestStreamState.Id]
+					if ok {
+						streamStateByte, err := json.Marshal(streamState)
+						if err != nil {
+							l.Log.Errorf("Can't stringify streamState: %v", err, streamState)
+						} else {
+							c.WriteJSON(&websocketMessage{
+								Event: "updateStreamState",
+								Data:  string(streamStateByte),
+							})
+						}
+					} else {
+						l.Log.Warningf("Can't find stream state for id: %s. Skip", requestStreamState.Id)
+					}
+				} else {
+					l.Log.Warningf("Undefined stream id in request stream state: %s. Skip", message.Data)
+				}
+			}
 		}
 	}
 }
@@ -222,6 +286,17 @@ func (w *WebRTCRoutesManager) addTrack(t *webrtc.TrackRemote) *webrtc.TrackLocal
 	}
 
 	w.trackLocals[t.ID()] = trackLocal
+	streamStatus, ok := w.streamsState[t.StreamID()]
+	if !ok {
+		streamStatus = &StreamState{Id: t.StreamID(), VideoEnabled: true, AudioState: AudioStateEnabled}
+		w.streamsState[t.StreamID()] = streamStatus
+	}
+	if trackLocal.Kind() == webrtc.RTPCodecTypeAudio {
+		streamStatus.AudioState = AudioStateEnabled
+	} else if trackLocal.Kind() == webrtc.RTPCodecTypeVideo {
+		streamStatus.VideoEnabled = true
+	}
+
 	return trackLocal
 }
 
@@ -234,6 +309,7 @@ func (w *WebRTCRoutesManager) removeTrack(t *webrtc.TrackLocalStaticRTP) {
 	}()
 
 	delete(w.trackLocals, t.ID())
+	delete(w.streamsState, t.StreamID())
 }
 
 // signalPeerConnections updates each PeerConnection so that it is getting all the expected media tracks
@@ -335,6 +411,22 @@ func (w *WebRTCRoutesManager) sendSharedStreamIdToAll(sharedStreamId string) {
 			Data:  sharedStreamId,
 		}); err != nil {
 			l.Log.Error("Error to send share track id.", err)
+		}
+	}
+}
+
+func (w *WebRTCRoutesManager) sendStreamStateToAll(streamState StreamState) {
+	streamStateByte, err := json.Marshal(streamState)
+	if err != nil {
+		l.Log.Errorf("Can't stringify streamState: %v", err, streamState)
+	} else {
+		for i := range w.peerConnections {
+			if err := w.peerConnections[i].websocket.WriteJSON(&websocketMessage{
+				Event: "updateStreamState",
+				Data:  string(streamStateByte),
+			}); err != nil {
+				l.Log.Error("Error to send share track id.", err)
+			}
 		}
 	}
 }

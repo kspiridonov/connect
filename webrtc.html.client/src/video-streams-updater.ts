@@ -23,6 +23,12 @@ class VideoStreamsStorageUpdater implements VideoStreamServiceListener {
     videoStreamRemoved(videoStream: VideoStream): void {
         this.store.videoStreams.splice(this.store.videoStreams.indexOf(videoStream), 1);
     }
+    videoStreamUpdated(videoStream: VideoStream): void {
+        let index = this.store.videoStreams.findIndex(item => {
+            return (videoStream.getId() === item.getId())
+        })
+        this.store.videoStreams.splice(index, 1, new VideoStream(videoStream.stream, videoStream.isLocal, videoStream.isShared, videoStream.isVideoEnabled, videoStream.audioState));
+    }
     sharedVideoStreamAdded(videoStream: VideoStream): void {
         this.store.sharedVideoStream = videoStream;
     }

@@ -2,7 +2,7 @@
   <v-container :style="{ alignContent: 'center' }" v-if="!isShareMode">
     <v-row justify="center">
       <v-col align-self="center" v-for="stream in store.videoStreams" :key="stream.getId()" :cols="cols"
-        :style="{ padding: 1 + 'px', width: videoWidth + 'px', height: videoHeight + 'px' }">
+        :style="{ padding: 1 + 'px', paddingTop: '10px', width: videoWidth + 'px', height: videoHeight + 'px' }">
         <video-item :stream="stream" :controls="false"></video-item>
       </v-col>
     </v-row>
@@ -14,8 +14,10 @@
         <video-item :stream="stream" :controls="false"></video-item>
       </v-col>
     </v-row>
-    <v-row justify="center" v-if="store.sharedVideoStream != null" :style="{ padding: 1 + 'px', height: sharedVideoHeight + 'px' }">
-      <video-item :stream="store.sharedVideoStream" :controls="true" :full-width="false" :object-fit="'contain'"></video-item>
+    <v-row justify="center" v-if="store.sharedVideoStream != null"
+      :style="{ padding: 1 + 'px', height: sharedVideoHeight + 'px' }">
+      <video-item :stream="store.sharedVideoStream" :controls="true" :full-width="false"
+        :object-fit="'contain'"></video-item>
     </v-row>
   </v-container>
 </template>
