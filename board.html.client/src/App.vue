@@ -1,0 +1,48 @@
+<template>
+  <v-app>
+    <v-navigation-drawer permanent rail>
+
+      <v-divider></v-divider>
+
+      <v-list density="compact" nav>
+        <v-tooltip text="Move Board">
+          <template v-slot:activator="{ props }">
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.Move" v-bind="props" value="move"
+              @click="store.setMoveAsActiveTool">
+              <v-icon icon="mdi-hand-wave"></v-icon>
+            </v-list-item>
+          </template>
+        </v-tooltip>
+        <v-tooltip text="Pencil">
+          <template v-slot:activator="{ props }">
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.Draw" value="draw"
+              @click="store.setDrawAsActiveTool" v-bind="props">
+              <v-icon icon="mdi-pencil"></v-icon>
+            </v-list-item>
+          </template>
+        </v-tooltip>
+        <v-tooltip text="Undo [Ctrl+Z]">
+          <template v-slot:activator="{ props }">
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="draw" @click="store.undo"
+              v-bind="props"><v-icon icon="mdi-undo" :color="store.canUndo ? 'black' : 'grey'"></v-icon></v-list-item>
+          </template>
+        </v-tooltip>
+        <v-tooltip text="Redo [Ctrl+Y]">
+          <template v-slot:activator="{ props }">
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="draw" @click="store.redo"
+              v-bind="props"><v-icon icon="mdi-redo" :color="store.canRedo ? 'black' : 'grey'"></v-icon></v-list-item>
+          </template>
+        </v-tooltip>
+      </v-list>
+    </v-navigation-drawer>
+    <v-main>
+      <router-view />
+    </v-main>
+  </v-app>
+</template>
+
+<script lang="ts" setup>
+import { useBoardStore } from '@/stores/board';
+import { ActiveBoardTool } from '@/core/Board';
+const store = useBoardStore();
+</script>
