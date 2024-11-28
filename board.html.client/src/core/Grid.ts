@@ -13,7 +13,7 @@ export default class Grid {
             if (i % 5 == 0) continue;
             var line = new Line([0 + i * GRID_SIZE, 0, 0 + i * GRID_SIZE, heightInGrid * GRID_SIZE], {
                 id: id,
-                stroke: '#ccc',
+                stroke: '#ddd',
                 selectable: false,
                 evented: false
             });
@@ -23,7 +23,7 @@ export default class Grid {
             if (i % 5 == 0) continue;
             var line = new Line([0, 0 + i * GRID_SIZE, widthInGrid * GRID_SIZE, 0 + i * GRID_SIZE], {
                 id: id,
-                stroke: '#ccc',
+                stroke: '#ddd',
                 selectable: false,
                 evented: false
             });
@@ -34,7 +34,7 @@ export default class Grid {
             if (i != 0 && i != widthInGrid) {
                 var line = new Line([0 + i * GRID_SIZE, 0, 0 + i * GRID_SIZE, heightInGrid * GRID_SIZE], {
                     id: id,
-                    stroke: '#8c8c8c',
+                    stroke: '#cccccc',
                     selectable: false,
                     evented: false
                 });
@@ -46,7 +46,7 @@ export default class Grid {
             if (i != 0 && i != heightInGrid) {
                 var line = new Line([0, 0 + i * GRID_SIZE, widthInGrid * GRID_SIZE, 0 + i * GRID_SIZE], {
                     id: id,
-                    stroke: '#8c8c8c',
+                    stroke: '#cccccc',
                     selectable: false,
                     evented: false
                 });
