@@ -23,14 +23,20 @@
         </v-tooltip>
         <v-tooltip text="Undo [Ctrl+Z]">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="draw" @click="store.undo"
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="undo" @click="store.undo"
               v-bind="props"><v-icon icon="mdi-undo" :color="store.canUndo ? 'black' : 'grey'"></v-icon></v-list-item>
           </template>
         </v-tooltip>
         <v-tooltip text="Redo [Ctrl+Y]">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="draw" @click="store.redo"
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="redo" @click="store.redo"
               v-bind="props"><v-icon icon="mdi-redo" :color="store.canRedo ? 'black' : 'grey'"></v-icon></v-list-item>
+          </template>
+        </v-tooltip>
+        <v-tooltip text="Delete">
+          <template v-slot:activator="{ props }">
+            <v-list-item value="delete" @click="store.setDeleteAsActiveTool"
+              v-bind="props"><v-icon icon="mdi-delete"></v-icon></v-list-item>
           </template>
         </v-tooltip>
       </v-list>

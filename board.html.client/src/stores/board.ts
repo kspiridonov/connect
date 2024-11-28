@@ -17,13 +17,17 @@ export const useBoardStore = defineStore('board', {
             this.activeBoardTool = ActiveBoardTool.Draw;
             Board.getInstance().setDrawAsActiveTool();
         },
+        setDeleteAsActiveTool() {
+            this.activeBoardTool = ActiveBoardTool.Delete;
+            Board.getInstance().setDeleteAsActiveTool();
+        },
         undo() {
             Board.getInstance().undo();
         },
         redo() {
             Board.getInstance().redo();
         },
-        updateUndoRedoActivity(){
+        updateUndoRedoActivity() {
             this.canUndo = Board.getInstance().canUndo();
             this.canRedo = Board.getInstance().canRedo();
         }

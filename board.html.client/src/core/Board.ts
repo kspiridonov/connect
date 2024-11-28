@@ -10,7 +10,7 @@ type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
     Draw,
-    Erase,
+    Delete,
     None
 };
 export default class Board {
@@ -34,6 +34,7 @@ export default class Board {
         this.boardHistory = new BoardHistory(this.canvas);
         Keyboard.init(this.canvas, this.boardHistory);
         this.initListeners();
+        this.initMouseOverAndOutOnDelete();
     }
 
     static getInstance(): Board {
@@ -55,7 +56,10 @@ export default class Board {
         var _self = this;
         this.canvas.on('mouse:down', function (options) {
             _self.mouseDownEventTs = Date.now();
-            if (!_self.OBJECT_EDIT_MODE && _self.activeBoardTool == ActiveBoardTool.Move) {
+            if (_self.activeBoardTool == ActiveBoardTool.Delete && options.target != null) {
+                _self.canvas.remove(options.target);
+            }
+            else if (!_self.OBJECT_EDIT_MODE && _self.activeBoardTool == ActiveBoardTool.Move) {
                 var startPointInScene = _self.canvas.getPointer(options.e);
                 _self.boardMove.setEnabled(startPointInScene.x, startPointInScene.y);
                 _self.canvas.fire<any>("board:move:enabled", options);
@@ -76,10 +80,39 @@ export default class Board {
             _self.mouseDownEventTs = 0;
         });
         this.canvas.on('before:selection:cleared', function (options: any) {
-            options.target.selectable = false;
+            //options.target.selectable = false;
             _self.OBJECT_EDIT_MODE = false;
         });
     };
+
+    private initMouseOverAndOutOnDelete() {
+        let _self = this;
+        this.canvas.on('mouse:over', function (options) {
+            console.debug("Mouse over");
+            if (_self.activeBoardTool == ActiveBoardTool.Delete && options.target) {
+                if (options.target) {
+                    options.target.hasControls = false;
+                    options.target.selectable = true;
+                    options.target.borderColor = 'red';
+                    options.target.hoverCursor='pointer'
+                    _self.canvas.setActiveObject(options.target);
+                    _self.canvas.renderAll();
+                }
+            }
+        });
+        this.canvas.on('mouse:out', function (options) {
+            console.debug("Mouse out");
+            if (_self.activeBoardTool == ActiveBoardTool.Delete && options.target) {
+                if (options.target) {
+                    options.target.hasControls = false;
+                    options.target.selectable = false;
+                    options.target.hoverCursor='default'
+                    _self.canvas.discardActiveObject();
+                    _self.canvas.renderAll();
+                }
+            }
+        });
+    }
 
     private calcMinZoomFactor(boardWidth: number, boardHeight: number, screenWidth: number, screenHeight: number): number {
         return Math.min(screenWidth / boardWidth, screenHeight / boardHeight);
@@ -236,6 +269,19 @@ export default class Board {
             }
             console.debug("Path created");
         });
+    }
+    public setDeleteAsActiveTool() {
+        this.canvas.selection = false;
+        this.activeBoardTool = ActiveBoardTool.Delete;
+        this.canvas.defaultCursor = 'default';
+        this.canvas.isDrawingMode = false;
+        let objects = this.canvas.getObjects();
+        for (let i = 0; i < objects.length; i++) {
+            if ((objects[i] as any).id != Grid.id) {
+                //objects[i].selectable = false;
+                objects[i].evented = true;
+            }
+        }
     }
     public undo() {
         this.boardHistory.undo();

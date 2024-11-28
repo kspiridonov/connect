@@ -19,9 +19,7 @@ export default class BoardHistory {
         });
 
         canvas.on('object:added', this.processObjectAddedBind);
-        canvas.on('object:removed', function () {
-            //_self.save();
-        });
+        canvas.on('object:removed', this.processObjectAddedBind);
     }
 
     public undo() {
@@ -59,11 +57,14 @@ export default class BoardHistory {
         let _self = this;
         saveStack.push(this.state);
         this.state = playStack.pop();
+        this.canvas.off('object:removed', this.processObjectAddedBind);
         // TODO turn both buttons off for the moment to prevent rapid clicking
         this.canvas.clear();
         this.canvas.off('object:added', _self.processObjectAddedBind);
         this.canvas.loadFromJSON(this.state).then(() => {
+            _self.canvas.renderAll();
             _self.canvas.on('object:added', _self.processObjectAddedBind);
+            _self.canvas.on('object:removed', _self.processObjectAddedBind);
             let objects = _self.canvas.getObjects();
             for (let i = 0; i < objects.length; i++) {
                 objects[i].selectable = false;
