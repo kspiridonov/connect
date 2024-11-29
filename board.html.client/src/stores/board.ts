@@ -21,6 +21,10 @@ export const useBoardStore = defineStore('board', {
             this.activeBoardTool = ActiveBoardTool.Delete;
             Board.getInstance().setDeleteAsActiveTool();
         },
+        setLineAsActiveTool() {
+            this.activeBoardTool = ActiveBoardTool.Line;
+            Board.getInstance().setLineAsActiveTool();
+        },
         undo() {
             Board.getInstance().undo();
         },

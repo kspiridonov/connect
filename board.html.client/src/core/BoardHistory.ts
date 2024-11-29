@@ -14,7 +14,7 @@ export default class BoardHistory {
         this.processObjectAddedBind = this.processObjectAdded.bind(this);
         this.canvas = canvas;
         this.save();
-        canvas.on('object:modified', function () {
+        canvas.on('object:modified', function (options:any) {
             _self.save();
         });
 
@@ -73,7 +73,10 @@ export default class BoardHistory {
         });
     }
 
-    processObjectAdded() {
+    processObjectAdded(options: any) {
+        if (options.target && options.target.isTmp) {
+            return;
+        }
         this.save();
     }
 

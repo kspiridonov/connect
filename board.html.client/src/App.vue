@@ -21,6 +21,12 @@
             </v-list-item>
           </template>
         </v-tooltip>
+        <v-tooltip text="Line">
+          <template v-slot:activator="{ props }">
+            <v-list-item value="line" @click="store.setLineAsActiveTool" v-bind="props"><v-icon
+                icon="mdi-chart-line-variant"></v-icon></v-list-item>
+          </template>
+        </v-tooltip>
         <v-tooltip text="Undo [Ctrl+Z]">
           <template v-slot:activator="{ props }">
             <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="undo" @click="store.undo"
@@ -35,8 +41,8 @@
         </v-tooltip>
         <v-tooltip text="Delete">
           <template v-slot:activator="{ props }">
-            <v-list-item value="delete" @click="store.setDeleteAsActiveTool"
-              v-bind="props"><v-icon icon="mdi-delete"></v-icon></v-list-item>
+            <v-list-item value="delete" @click="store.setDeleteAsActiveTool" v-bind="props"><v-icon
+                icon="mdi-delete"></v-icon></v-list-item>
           </template>
         </v-tooltip>
       </v-list>

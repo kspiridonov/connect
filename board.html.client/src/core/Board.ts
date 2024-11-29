@@ -8,11 +8,13 @@ import BoardHistory from './BoardHistory';
 import Keyboard from './Keyboard';
 import DrawTool from './tools/DrawTool';
 import DeleteTool from './tools/DeleteTool';
+import LineTool from './tools/LineTool';
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
     Draw,
     Delete,
+    Line,
     None
 };
 export default class Board {
@@ -20,6 +22,7 @@ export default class Board {
     private canvas: Canvas;
     private boardMoveTool: BoardMoveTool;
     private drawTool: DrawTool;
+    private lineTool: LineTool;
     private deleteTool: DeleteTool;
     private boardScale: BoardScale;
     private boardHistory: BoardHistory
@@ -33,6 +36,7 @@ export default class Board {
         Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
         this.boardMoveTool = new BoardMoveTool(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
         this.drawTool = new DrawTool(this.canvas);
+        this.lineTool = new LineTool(this.canvas);
         this.deleteTool = new DeleteTool(this.canvas);
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
@@ -191,6 +195,7 @@ export default class Board {
     private inactiveAllTool() {
         this.boardMoveTool.inactive();
         this.drawTool.inactive();
+        this.lineTool.inactive();
         this.deleteTool.inactive();
     }
 
@@ -208,6 +213,11 @@ export default class Board {
         this.inactiveAllTool();
         this.activeBoardTool = ActiveBoardTool.Delete;
         this.deleteTool.active();
+    }
+    public setLineAsActiveTool() {
+        this.inactiveAllTool();
+        this.activeBoardTool = ActiveBoardTool.Line;
+        this.lineTool.active();
     }
     public undo() {
         this.boardHistory.undo();
