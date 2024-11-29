@@ -2,10 +2,12 @@ import { Canvas, FabricObject, Path, PencilBrush } from 'fabric'; // browser
 import { useWindowSize } from '@vueuse/core'
 import Settings from '@/settings/Settings';
 import Grid from './Grid';
-import BoardMove from './BoardMove';
+import BoardMoveTool from './tools/BoardMoveTool';
 import BoardScale from './BoardScale';
 import BoardHistory from './BoardHistory';
 import Keyboard from './Keyboard';
+import DrawTool from './tools/DrawTool';
+import DeleteTool from './tools/DeleteTool';
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
@@ -16,7 +18,9 @@ export enum ActiveBoardTool {
 export default class Board {
     private static instance: Board;
     private canvas: Canvas;
-    private boardMove: BoardMove;
+    private boardMoveTool: BoardMoveTool;
+    private drawTool: DrawTool;
+    private deleteTool: DeleteTool;
     private boardScale: BoardScale;
     private boardHistory: BoardHistory
     private mouseDownEventTs: number = 0;
@@ -27,14 +31,14 @@ export default class Board {
     constructor() {
         this.canvas = new Canvas(Settings.getCanvasId(), { width: Board.getScreenWidth(), height: Board.getScreenHeight() });
         Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
-        this.boardMove = new BoardMove(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
-        this.initOnOffMove();
+        this.boardMoveTool = new BoardMoveTool(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
+        this.drawTool = new DrawTool(this.canvas);
+        this.deleteTool = new DeleteTool(this.canvas);
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
         this.boardHistory = new BoardHistory(this.canvas);
         Keyboard.init(this.canvas, this.boardHistory);
         this.initListeners();
-        this.initMouseOverAndOutOnDelete();
     }
 
     static getInstance(): Board {
@@ -50,68 +54,6 @@ export default class Board {
     private static getScreenHeight(): number {
         const { height } = useWindowSize();
         return height.value - 10;
-    }
-
-    private initOnOffMove() {
-        var _self = this;
-        this.canvas.on('mouse:down', function (options) {
-            _self.mouseDownEventTs = Date.now();
-            if (_self.activeBoardTool == ActiveBoardTool.Delete && options.target != null) {
-                _self.canvas.remove(options.target);
-            }
-            else if (!_self.OBJECT_EDIT_MODE && _self.activeBoardTool == ActiveBoardTool.Move) {
-                var startPointInScene = _self.canvas.getPointer(options.e);
-                _self.boardMove.setEnabled(startPointInScene.x, startPointInScene.y);
-                _self.canvas.fire<any>("board:move:enabled", options);
-            }
-        });
-        this.canvas.on('mouse:up', function (options: any) {
-            /*if (options.target && options.target.id != Grid.id) {
-                if (Date.now() - _self.mouseDownEventTs < _self.OBJECT_SELECTION_TIME) {
-                    options.target.selectable = true;
-                    _self.OBJECT_EDIT_MODE = true;
-                    _self.canvas.setActiveObject(options.target);
-                }
-            }*/
-            _self.boardMove.setDisabled();
-            _self.canvas.fire<any>("board:move:disabled", options);
-        });
-        this.canvas.on<any, any>('scene:moved', function () {
-            _self.mouseDownEventTs = 0;
-        });
-        this.canvas.on('before:selection:cleared', function (options: any) {
-            //options.target.selectable = false;
-            _self.OBJECT_EDIT_MODE = false;
-        });
-    };
-
-    private initMouseOverAndOutOnDelete() {
-        let _self = this;
-        this.canvas.on('mouse:over', function (options) {
-            console.debug("Mouse over");
-            if (_self.activeBoardTool == ActiveBoardTool.Delete && options.target) {
-                if (options.target) {
-                    options.target.hasControls = false;
-                    options.target.selectable = true;
-                    options.target.borderColor = 'red';
-                    options.target.hoverCursor='pointer'
-                    _self.canvas.setActiveObject(options.target);
-                    _self.canvas.renderAll();
-                }
-            }
-        });
-        this.canvas.on('mouse:out', function (options) {
-            console.debug("Mouse out");
-            if (_self.activeBoardTool == ActiveBoardTool.Delete && options.target) {
-                if (options.target) {
-                    options.target.hasControls = false;
-                    options.target.selectable = false;
-                    options.target.hoverCursor='default'
-                    _self.canvas.discardActiveObject();
-                    _self.canvas.renderAll();
-                }
-            }
-        });
     }
 
     private calcMinZoomFactor(boardWidth: number, boardHeight: number, screenWidth: number, screenHeight: number): number {
@@ -246,42 +188,26 @@ export default class Board {
 
     };
 
+    private inactiveAllTool() {
+        this.boardMoveTool.inactive();
+        this.drawTool.inactive();
+        this.deleteTool.inactive();
+    }
 
     public setMoveAsActiveTool() {
-        this.canvas.selection = false;
+        this.inactiveAllTool();
         this.activeBoardTool = ActiveBoardTool.Move;
-        this.canvas.defaultCursor = 'pointer';
-        this.canvas.isDrawingMode = false;
+        this.boardMoveTool.active();
     }
     public setDrawAsActiveTool() {
-        let _self = this;
-        this.canvas.selection = false;
+        this.inactiveAllTool();
+        this.drawTool.active();
         this.activeBoardTool = ActiveBoardTool.Draw;
-        this.canvas.defaultCursor = 'default';
-        this.canvas.isDrawingMode = true;
-        this.canvas.freeDrawingBrush = new PencilBrush(this.canvas);
-        this.canvas.freeDrawingBrush.width = 3;
-        this.canvas.freeDrawingBrush.color = '#233f80'
-        this.canvas.on('path:created', function (options: any) {
-            if (options.path instanceof Path) {
-                options.path.selectable = false;
-                options.path.evented = false;
-            }
-            console.debug("Path created");
-        });
     }
     public setDeleteAsActiveTool() {
-        this.canvas.selection = false;
+        this.inactiveAllTool();
         this.activeBoardTool = ActiveBoardTool.Delete;
-        this.canvas.defaultCursor = 'default';
-        this.canvas.isDrawingMode = false;
-        let objects = this.canvas.getObjects();
-        for (let i = 0; i < objects.length; i++) {
-            if ((objects[i] as any).id != Grid.id) {
-                //objects[i].selectable = false;
-                objects[i].evented = true;
-            }
-        }
+        this.deleteTool.active();
     }
     public undo() {
         this.boardHistory.undo();
