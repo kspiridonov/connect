@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	wsutil "ksp/connect/http_server/ws_util"
 	l "ksp/connect/logger"
 
 	"github.com/gin-gonic/gin"
@@ -31,7 +32,7 @@ type websocketMessage struct {
 
 type peerConnectionState struct {
 	peerConnection *webrtc.PeerConnection
-	websocket      *threadSafeWriter
+	websocket      *wsutil.ThreadSafeWsWriter
 }
 
 type AudioState int
@@ -75,6 +76,10 @@ func (w *WebRTCRoutesManager) SetRoutes(router *gin.Engine) {
 	})
 }
 
+func (w *WebRTCRoutesManager) Close() {
+	//TODO implement
+}
+
 // Handle incoming websockets
 func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 	// Upgrade HTTP request to Websocket
@@ -84,7 +89,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 		return
 	}
 
-	c := &threadSafeWriter{unsafeConn, sync.Mutex{}}
+	c := &wsutil.ThreadSafeWsWriter{Conn: unsafeConn, Mutex: sync.Mutex{}}
 
 	// When this frame returns close the Websocket
 	defer c.Close() //nolint
@@ -431,7 +436,7 @@ func (w *WebRTCRoutesManager) sendStreamStateToAll(streamState StreamState) {
 	}
 }
 
-func (w *WebRTCRoutesManager) sendSharedStreamId(sharedStreamId string, websocket *threadSafeWriter) {
+func (w *WebRTCRoutesManager) sendSharedStreamId(sharedStreamId string, websocket *wsutil.ThreadSafeWsWriter) {
 	if err := websocket.WriteJSON(&websocketMessage{
 		Event: "sharedStreamId",
 		Data:  sharedStreamId,
@@ -458,17 +463,4 @@ func (w *WebRTCRoutesManager) dispatchKeyFrame() {
 			})
 		}
 	}
-}
-
-// Helper to make Gorilla Websockets threadsafe
-type threadSafeWriter struct {
-	*websocket.Conn
-	sync.Mutex
-}
-
-func (t *threadSafeWriter) WriteJSON(v interface{}) error {
-	t.Lock()
-	defer t.Unlock()
-
-	return t.Conn.WriteJSON(v)
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"ksp/connect/http_server/board_routes_manager"
 	"ksp/connect/http_server/webrtc_routes_manager"
 	l "ksp/connect/logger"
 
@@ -14,7 +15,9 @@ import (
 )
 
 type HttpServer struct {
-	srv *http.Server
+	srv                 *http.Server
+	webRTCRoutesManager RoutesManager
+	boardRoutesManager  RoutesManager
 }
 
 func NewHttpServer() (*HttpServer, error) {
@@ -34,8 +37,15 @@ func (s *HttpServer) Start(port int) {
 	} else {
 		l.Log.Error("Error to init NewWebRTCRoutesManager", err)
 	}
-	//route_root.SetRoute(router, s.pool)
-	//route_task_results.SetRoute(router, s.pool)
+	s.webRTCRoutesManager = webRTCRoutesManager
+
+	boardRoutesManager, err := board_routes_manager.NewBoardRoutesManager()
+	if err == nil {
+		boardRoutesManager.SetRoutes(router)
+	} else {
+		l.Log.Error("Error to init NewBoardRoutesManager", err)
+	}
+	s.boardRoutesManager = boardRoutesManager
 
 	s.srv = &http.Server{
 		Addr:    fmt.Sprintf(":%v", port),
@@ -60,6 +70,12 @@ func (s *HttpServer) Stop() {
 			l.Log.ProcessPanic(err)
 		}
 	}()
+	if s.webRTCRoutesManager != nil {
+		s.webRTCRoutesManager.Close()
+	}
+	if s.boardRoutesManager != nil {
+		s.boardRoutesManager.Close()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
 	if err := s.srv.Shutdown(ctx); err != nil {
