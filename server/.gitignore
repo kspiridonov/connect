@@ -1,2 +1,3 @@
 .vscode
 __debug_*
+clover-db/data.db
