@@ -1,4 +1,6 @@
 import { Canvas } from "fabric";
+import type WebSocketClient from "./websocket/WebSocketClient";
+import type { FabricObject } from "node_modules/fabric/dist/fabric";
 
 export default class BoardHistory {
     private MAX_HIST_ITEMS = 50;
@@ -8,18 +10,26 @@ export default class BoardHistory {
     private _undo = <any>[];
     // reverted states
     private _redo = <any>[];
-    private processObjectAddedBind: any
-    constructor(canvas: Canvas) {
-        let _self = this;
+    private processObjectAddedBind: any;
+    private processObjectModifiedBind: any;
+    private proccess: boolean = false;
+    private ws: WebSocketClient;
+    constructor(canvas: Canvas, ws: WebSocketClient) {
         this.processObjectAddedBind = this.processObjectAdded.bind(this);
+        this.processObjectModifiedBind = this.save.bind(this);
         this.canvas = canvas;
+        this.ws = ws;
+    }
+    public on() {
         this.save();
-        canvas.on('object:modified', function (options:any) {
-            _self.save();
-        });
-
-        canvas.on('object:added', this.processObjectAddedBind);
-        canvas.on('object:removed', this.processObjectAddedBind);
+        this.canvas.on('object:modified', this.processObjectModifiedBind);
+        this.canvas.on('object:added', this.processObjectAddedBind);
+        this.canvas.on('object:removed', this.processObjectAddedBind);
+    }
+    public off() {
+        this.canvas.off('object:modified', this.processObjectModifiedBind);
+        this.canvas.off('object:added', this.processObjectAddedBind);
+        this.canvas.off('object:removed', this.processObjectAddedBind);
     }
 
     public undo() {
@@ -55,21 +65,47 @@ export default class BoardHistory {
 
     private replay(playStack: any[], saveStack: any[]) {
         let _self = this;
+        this.proccess = true;
         saveStack.push(this.state);
+        let previousObjects = _self.canvas.getObjects();
         this.state = playStack.pop();
         this.canvas.off('object:removed', this.processObjectAddedBind);
-        // TODO turn both buttons off for the moment to prevent rapid clicking
         this.canvas.clear();
-        this.canvas.off('object:added', _self.processObjectAddedBind);
+        this.canvas.off('object:added', this.processObjectAddedBind);
         this.canvas.loadFromJSON(this.state).then(() => {
             _self.canvas.renderAll();
             _self.canvas.on('object:added', _self.processObjectAddedBind);
             _self.canvas.on('object:removed', _self.processObjectAddedBind);
             let objects = _self.canvas.getObjects();
+            let _objectToSave = [];
+            let _objectsById: Map<string, FabricObject> = new Map<string, FabricObject>();
             for (let i = 0; i < objects.length; i++) {
                 objects[i].selectable = false;
                 objects[i].evented = false;
+                let id = objects[i].id;
+                if (id) {
+                    _objectToSave.push(objects[i].toJSON());
+                    _objectsById.set(id, objects[i])
+                } else {
+                    console.warn("Object hasn't id: " + objects[i].toJSON());
+                }
             }
+            let _objectIdsForDelete = new Array<string>();
+            for (let i = 0; i < previousObjects.length; i++) {
+                let id = previousObjects[i].id;
+                if (id) {
+                    if (!_objectsById.has(id)) {
+                        _objectIdsForDelete.push(id);
+                    }
+                } else {
+                    console.warn("Object hasn't id: " + previousObjects[i].toJSON());
+                }
+            }
+            _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': _objectToSave }));
+            if (_objectIdsForDelete.length >= 1) {
+                _self.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': _objectIdsForDelete }));
+            }
+            this.proccess = false;
         });
     }
 
@@ -78,6 +114,10 @@ export default class BoardHistory {
             return;
         }
         this.save();
+    }
+
+    public inProccess() {
+        return this.proccess;
     }
 
 }

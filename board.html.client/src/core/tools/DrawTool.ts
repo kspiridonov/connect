@@ -1,6 +1,5 @@
 import { Canvas, Path, PencilBrush } from "fabric";
 import type Tool from "./Tool";
-
 export default class DrawTool implements Tool {
     private canvas: Canvas;
     private pathCreatedCallback: any;

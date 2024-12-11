@@ -6,12 +6,18 @@
 import Board from '@/core/Board';
 import { onMounted } from 'vue';
 import { useBoardStore } from '@/stores/board';
+const { id } = defineProps<{
+    id: string
+}>();
+console.debug("id: " + id);
 const store = useBoardStore();
 onMounted(() => {
-    Board.getInstance().addBoardRedoListener((options) => {
+    let board = new Board(id)
+    store.$patch({ board: board })
+    board.addBoardRedoListener((options) => {
         store.updateUndoRedoActivity();
     });
-    Board.getInstance().addObjectAddeddListener((options) => {
+    board.addObjectAddeddListener((options) => {
         store.updateUndoRedoActivity();
     });
 })

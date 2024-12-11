@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 export const useBoardStore = defineStore('board', {
     state: () => {
         return {
+            board: null as Board | null,
+
             activeBoardTool: ActiveBoardTool.Move,
             canUndo: false,
             canRedo: false
@@ -11,29 +13,31 @@ export const useBoardStore = defineStore('board', {
     actions: {
         setMoveAsActiveTool() {
             this.activeBoardTool = ActiveBoardTool.Move;
-            Board.getInstance().setMoveAsActiveTool();
+            this.board?.setMoveAsActiveTool();
         },
         setDrawAsActiveTool() {
             this.activeBoardTool = ActiveBoardTool.Draw;
-            Board.getInstance().setDrawAsActiveTool();
+            this.board?.setDrawAsActiveTool();
         },
         setDeleteAsActiveTool() {
             this.activeBoardTool = ActiveBoardTool.Delete;
-            Board.getInstance().setDeleteAsActiveTool();
+            this.board?.setDeleteAsActiveTool();
         },
         setLineAsActiveTool() {
             this.activeBoardTool = ActiveBoardTool.Line;
-            Board.getInstance().setLineAsActiveTool();
+            this.board?.setLineAsActiveTool();
         },
         undo() {
-            Board.getInstance().undo();
+            this.board?.undo();
+            this.updateUndoRedoActivity();
         },
         redo() {
-            Board.getInstance().redo();
+            this.board?.redo();
+            this.updateUndoRedoActivity();
         },
         updateUndoRedoActivity() {
-            this.canUndo = Board.getInstance().canUndo();
-            this.canRedo = Board.getInstance().canRedo();
+            this.canUndo = this.board?.canUndo() ?? false;
+            this.canRedo = this.board?.canRedo() ?? false;
         }
     }
 })

@@ -167,7 +167,7 @@ func (b *BoardRoutesManager) websocketHandler(gCtx *gin.Context, boardId string)
 					break
 				}
 				if boardDoc == nil {
-					ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectOK"})
+					ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectsOK"})
 					break
 				}
 				boardDocJson := &struct {
@@ -191,9 +191,10 @@ func (b *BoardRoutesManager) websocketHandler(gCtx *gin.Context, boardId string)
 				}
 				objects := make([]any, 0)
 				for _, v := range objectsById {
+					l.Log.Tracef("getObjectsOK. Board id: %s, object id: %s", boardId, v["id"])
 					objects = append(objects, v)
 				}
-				ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectOK", Objects: objects})
+				ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectsOK", Objects: objects})
 			}
 
 		}

@@ -39,6 +39,7 @@ export default class DeleteTool implements Tool {
     private proccessMouseOver(options: any) {
         if (options.target) {
             if (options.target) {
+                console.trace("Object id over (for delete): " + options.target.id);
                 options.target.hasControls = false;
                 options.target.selectable = true;
                 options.target.borderColor = 'red';
