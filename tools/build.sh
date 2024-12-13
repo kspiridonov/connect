@@ -17,3 +17,12 @@ cd ../webrtc.html.client
 npm run build
 
 cp -R ./dist ../.buildResults/web
+
+
+cd ../board.html.client
+
+npm run build
+
+cp -R ./dist ../.buildResults/board
+
+mkdir ../.buildResults/clover-db

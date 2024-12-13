@@ -30,7 +30,7 @@ func (s *HttpServer) Start(port int) {
 	}
 	router := gin.Default()
 	router.Static("/web", "./web")
-	router.Static("/assets", "./web/assets")
+	router.Static("/board", "./board")
 	webRTCRoutesManager, err := webrtc_routes_manager.NewWebRTCRoutesManager()
 	if err == nil {
 		webRTCRoutesManager.SetRoutes(router)
