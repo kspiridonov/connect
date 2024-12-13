@@ -47,10 +47,10 @@ export default class Board implements WebSocketClientListener {
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
         this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
+        //this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board`);
         this.boardHistory = new BoardHistory(this.canvas, this.ws);
         Keyboard.init(this.canvas, this.boardHistory);
         this.ws.addListener(this);
-        //this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board`);
     }
     wsOpened(): void {
         this.ws.sendMessage(JSON.stringify({ 'event': 'getObjects' }));
