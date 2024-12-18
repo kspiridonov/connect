@@ -38,6 +38,9 @@ export const useBoardStore = defineStore('board', {
         updateUndoRedoActivity() {
             this.canUndo = this.board?.canUndo() ?? false;
             this.canRedo = this.board?.canRedo() ?? false;
+        },
+        setCanUndo(){
+            this.canUndo = true;
         }
     }
 })

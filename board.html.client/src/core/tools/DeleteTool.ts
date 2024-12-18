@@ -1,6 +1,7 @@
 import type { Canvas } from "fabric";
 import type Tool from "./Tool";
 import Grid from "../Grid";
+import CanvasUtil from "../utils/CanvasUtil";
 
 export default class DeleteTool implements Tool {
     private canvas: Canvas;
@@ -34,7 +35,10 @@ export default class DeleteTool implements Tool {
     }
 
     private proccessMouseDown(options: any) {
-        if (options.target != null) this.canvas.remove(options.target);
+        if (options.target != null) {
+            this.canvas.remove(options.target);
+            CanvasUtil.fireObjectRemoved(this.canvas,options.target);
+        }
     }
     private proccessMouseOver(options: any) {
         if (options.target) {

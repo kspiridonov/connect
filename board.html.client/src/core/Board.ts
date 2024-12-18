@@ -5,7 +5,7 @@ import { } from './CustomFabricProps'
 import Grid from './Grid';
 import BoardMoveTool from './tools/BoardMoveTool';
 import BoardScale from './BoardScale';
-import BoardHistory from './BoardHistory';
+import BoardHistory from './history/BoardHistory';
 import Keyboard from './Keyboard';
 import DrawTool from './tools/DrawTool';
 import DeleteTool from './tools/DeleteTool';
@@ -13,6 +13,7 @@ import LineTool from './tools/LineTool';
 import WebSocketClient from './websocket/WebSocketClient';
 import { v4 as uuidv4 } from 'uuid';
 import type WebSocketClientListener from './websocket/WebSocketClientListener';
+import type { FabricObject } from 'node_modules/fabric/dist/fabric';
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
@@ -46,8 +47,8 @@ export default class Board implements WebSocketClientListener {
         this.deleteTool = new DeleteTool(this.canvas);
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
-        //this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
-        this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
+        this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
+        //this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
         this.boardHistory = new BoardHistory(this.canvas, this.ws);
         Keyboard.init(this.canvas, this.boardHistory);
         this.ws.addListener(this);
@@ -88,6 +89,36 @@ export default class Board implements WebSocketClientListener {
                 } else {
                     this.initListeners();
                     this.boardHistory.on();
+                }
+                break;
+            }
+            case 'saveObjects': {
+                let objects = msg.objects;
+                if (objects && objects instanceof Array) {
+                    util.enlivenObjects(objects, {
+                        reviver: (object, instance) => {
+                            console.trace("add object id: " + (instance as any).id);
+                            this.canvas.add(instance as any);
+                            (instance as FabricObject).selectable = false;
+                            (instance as FabricObject).evented = false;
+                            (instance as FabricObject).addedByOtherCreator = true;
+                        }
+                    });
+                }
+                break;
+            }
+            case 'deleteObjects': {
+                let objectsForDelete = msg.objects;
+                if (objectsForDelete && objectsForDelete instanceof Array) {
+                    let objects = this.canvas.getObjects();
+                    for (let i = 0; i < objects.length; i++) {
+                        let object = objects[i];
+                        for (let j = 0; j < objectsForDelete.length; j++) {
+                            if (object.id == objectsForDelete[j]) {
+                                this.canvas.remove(object);
+                            }
+                        }
+                    }
                 }
                 break;
             }
@@ -163,25 +194,20 @@ export default class Board implements WebSocketClientListener {
                 });
             }
         });
-        this.canvas.on<any, any>('object:added', function (options) {
+        this.canvas.on<any, any>('board:object:added', function (options) {
             if (!_self.boardHistory.inProccess()) {
-                var listeners = _self.listenersByEventType.get("object:added");
-                if (!options.target.id) {
-                    options.target.id = uuidv4();
-                    if (listeners) {
-                        listeners.forEach(function (listener) {
-                            listener(options);
-                        });
-                    }
-                    _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [options.target.toObject()] }));
-                } else {
-                    console.warn("object:added: object already has id: " + options.target.id + ". Skip event for listeners");
+                var listeners = _self.listenersByEventType.get("board:object:added");
+                if (listeners) {
+                    listeners.forEach(function (listener) {
+                        listener(options);
+                    });
                 }
+                _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [options.target.toObject()] }));
             }
         });
-        this.canvas.on<any, any>('object:modified', function (options) {
+        this.canvas.on<any, any>('board:object:modified', function (options) {
             if (!_self.boardHistory.inProccess()) {
-                var listeners = _self.listenersByEventType.get("object:modified");
+                var listeners = _self.listenersByEventType.get("board:object:modified");
                 if (options.target.id) {
                     if (listeners) {
                         listeners.forEach(function (listener) {
@@ -194,9 +220,9 @@ export default class Board implements WebSocketClientListener {
                 }
             }
         });
-        this.canvas.on<any, any>('object:removed', function (options) {
+        this.canvas.on<any, any>('board:object:removed', function (options) {
             if (!_self.boardHistory.inProccess()) {
-                var listeners = _self.listenersByEventType.get("object:removed");
+                var listeners = _self.listenersByEventType.get("board:object:removed");
                 if (options.target.id) {
                     if (listeners) {
                         listeners.forEach(function (listener) {

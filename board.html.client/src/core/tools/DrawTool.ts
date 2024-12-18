@@ -1,5 +1,6 @@
 import { Canvas, Path, PencilBrush } from "fabric";
 import type Tool from "./Tool";
+import CanvasUtil from "../utils/CanvasUtil";
 export default class DrawTool implements Tool {
     private canvas: Canvas;
     private pathCreatedCallback: any;
@@ -25,6 +26,7 @@ export default class DrawTool implements Tool {
             options.path.selectable = false;
             options.path.evented = false;
         }
+        CanvasUtil.fireObjectAdded(this.canvas,options.path);
         console.debug("Path created");
     }
 

@@ -1,5 +1,6 @@
 import { Line, type Canvas } from "fabric";
 import type Tool from "./Tool";
+import CanvasUtil from "../utils/CanvasUtil";
 
 export default class LineTool implements Tool {
     private canvas: Canvas;
@@ -57,7 +58,7 @@ export default class LineTool implements Tool {
             (this.line as any).isTmp = false;
             this.line.dirty = true;
             this.line.setCoords();
-            this.canvas.fire<any>('object:modified', { target: this.line });
+            CanvasUtil.fireObjectAdded(this.canvas,this.line);
             this.isDown = false;
             this.line = null;
         }

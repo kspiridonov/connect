@@ -1,5 +1,5 @@
 import { Canvas } from "fabric";
-import type BoardHistory from "./BoardHistory";
+import type BoardHistory from "./history/BoardHistory";
 
 export default class Keyboard {
     static init(canvas: Canvas, boardHistory: BoardHistory) {
