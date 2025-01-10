@@ -74,6 +74,12 @@ func (w *WebRTCRoutesManager) SetRoutes(router *gin.Engine) {
 	router.GET("/webrtc", func(c *gin.Context) {
 		w.websocketHandler(c)
 	})
+	// request a keyframe every 3 seconds
+	go func() {
+		for range time.NewTicker(time.Second * 3).C {
+			w.dispatchKeyFrame()
+		}
+	}()
 }
 
 func (w *WebRTCRoutesManager) Close() {

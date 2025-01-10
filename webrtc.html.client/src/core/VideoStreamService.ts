@@ -16,6 +16,7 @@ export default class VideoStreamService implements WebSocketClientListener {
     private videoStreams: Map<string, VideoStream> = new Map<string, VideoStream>();
     private sharedOwner = false;
     private sharedVideoStreamId: string | null = null;
+    private sharedStatsIntervalId: number | null = null;
     private sharedVideoStream: VideoStream | null = null;
     private sharedSender: RTCRtpSender | null = null;
     private constructor() {
@@ -55,6 +56,7 @@ export default class VideoStreamService implements WebSocketClientListener {
                         echoCancellation: true,
                         noiseSuppression: true,
                         autoGainControl: false,
+                        frameRate: 20
                     },
                     audio: {
                         echoCancellation: true,
@@ -90,7 +92,8 @@ export default class VideoStreamService implements WebSocketClientListener {
         navigator.mediaDevices.getDisplayMedia({
             video: {
                 echoCancellation: true,
-                noiseSuppression: true
+                noiseSuppression: true,
+                frameRate: 20
             }
         }).then(_sharedStream => {
             this.sharedVideoStream = new VideoStream(_sharedStream, true, true);
@@ -182,6 +185,8 @@ export default class VideoStreamService implements WebSocketClientListener {
                     if (stream.id == this.sharedVideoStreamId) {
                         this.fireSharedVideoStreamRemoved(_videoStream);
                         this.sharedVideoStream = null;
+                        if (this.sharedStatsIntervalId) clearInterval(this.sharedStatsIntervalId);
+                        this.sharedStatsIntervalId = null;
                     } else {
                         this.videoStreams.delete(_videoStream.getId());
                         this.fireVideoStreamRemoved(_videoStream);
@@ -193,6 +198,15 @@ export default class VideoStreamService implements WebSocketClientListener {
                 videoStream.isShared = true;
                 this.sharedVideoStream = videoStream;
                 this.fireSharedVideoStreamAdded(videoStream);
+                this.sharedStatsIntervalId = setInterval(async () => {
+                    const stats = await this.pc.getStats(event.track)
+                    stats.forEach((report) => {
+                        if (report.type === "inbound-rtp" && report.kind === "video") {
+                            // Log the frame rate
+                            console.debug("frame rate: " + report.framesPerSecond);
+                        }
+                    });
+                }, 5000);
             } else {
                 this.videoStreams.set(videoStream.getId(), videoStream);
                 this.fireVideoStreamAdded(videoStream);
