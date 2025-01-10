@@ -54,12 +54,12 @@ export default class VideoStreamService implements WebSocketClientListener {
                     {
                         echoCancellation: true,
                         noiseSuppression: true,
-                        autoGainControl: true,
+                        autoGainControl: false,
                     },
                     audio: {
                         echoCancellation: true,
                         noiseSuppression: true,
-                        autoGainControl: true,
+                        autoGainControl: false,
                     },
                 });
                 let videoStream: VideoStream = new VideoStream(stream, true);
@@ -302,6 +302,7 @@ export default class VideoStreamService implements WebSocketClientListener {
 
         switch (msg.event) {
             case 'offer':
+                console.debug("new offer from server. Try to send answer");
                 let offer = JSON.parse(msg.data)
                 if (!offer) {
                     return console.log('failed to parse answer')
@@ -314,6 +315,7 @@ export default class VideoStreamService implements WebSocketClientListener {
                 return;
 
             case 'candidate':
+                console.debug("Candidate from server");
                 let candidate = JSON.parse(msg.data)
                 if (!candidate) {
                     return console.log('failed to parse candidate')
@@ -322,6 +324,7 @@ export default class VideoStreamService implements WebSocketClientListener {
                 this.pc.addIceCandidate(candidate)
                 return;
             case 'sharedStreamId':
+                console.debug("New sharedStreamId: " + msg.data);
                 let sharedStreamId = msg.data;
                 console.debug(`Shared stream id arrived from server: ${sharedStreamId}`);
                 if (!this.sharedOwner) {

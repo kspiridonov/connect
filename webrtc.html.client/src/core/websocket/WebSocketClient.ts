@@ -28,11 +28,11 @@ export default class WebSocketClient {
     }
     public sendMessage(message: string): boolean {
         if (this.opened) {
-            console.trace(`Send message: ${message}`);
+            //console.trace(`Send message: ${message}`);
             this.ws?.send(message);
             return true;
         } else {
-            console.warn(`Try to send message when connection is closed. Message: ${message}`);
+            //console.warn(`Try to send message when connection is closed. Message: ${message}`);
             return false;
         }
     }

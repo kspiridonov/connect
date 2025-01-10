@@ -2,7 +2,6 @@ package webrtc_routes_manager
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -14,7 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gorilla/websocket"
 	"github.com/pion/rtcp"
-	"github.com/pion/webrtc/v3"
+	"github.com/pion/webrtc/v4"
 )
 
 var upgrader = websocket.Upgrader{
@@ -33,6 +32,7 @@ type websocketMessage struct {
 type peerConnectionState struct {
 	peerConnection *webrtc.PeerConnection
 	websocket      *wsutil.ThreadSafeWsWriter
+	clientIp       string
 }
 
 type AudioState int
@@ -89,6 +89,8 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 		return
 	}
 
+	clientIp := unsafeConn.RemoteAddr().String()
+
 	c := &wsutil.ThreadSafeWsWriter{Conn: unsafeConn, Mutex: sync.Mutex{}}
 
 	// When this frame returns close the Websocket
@@ -120,7 +122,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 
 	// Add our new PeerConnection to global list
 	w.listLock.Lock()
-	w.peerConnections = append(w.peerConnections, peerConnectionState{peerConnection, c})
+	w.peerConnections = append(w.peerConnections, peerConnectionState{peerConnection, c, clientIp})
 	w.listLock.Unlock()
 
 	// Trickle ICE. Emit server candidate to client
@@ -134,7 +136,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 			l.Log.Error("OnICECandidate: Error parse json", err)
 			return
 		}
-
+		l.Log.Debugf("Send candidate event to client: %s", clientIp)
 		if writeErr := c.WriteJSON(&websocketMessage{
 			Event: "candidate",
 			Data:  string(candidateString),
@@ -145,12 +147,15 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 
 	// If PeerConnection is closed remove it from global list
 	peerConnection.OnConnectionStateChange(func(p webrtc.PeerConnectionState) {
+		l.Log.Debugf("OnConnectionStateChange for: %s, state: %d \n", clientIp, p)
 		switch p {
 		case webrtc.PeerConnectionStateFailed:
+			l.Log.Warningf("PeerConnectionStateFailed for: %s\n", clientIp)
 			if err := peerConnection.Close(); err != nil {
 				l.Log.Error("Error to close peer connection on PeerConnectionStateFailed event", err)
 			}
 		case webrtc.PeerConnectionStateClosed:
+			l.Log.Debugf("PeerConnectionStateClosed for: %s\n", clientIp)
 			w.signalPeerConnections()
 		default:
 		}
@@ -158,7 +163,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 
 	peerConnection.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
 		// Create a track to fan out our incoming video to all peers
-		l.Log.Debugf("Add track: %s", t.ID())
+		l.Log.Debugf("Add track: %s from stream with id: %s", t.ID(), t.StreamID())
 		trackLocal := w.addTrack(t)
 		defer w.removeTrack(trackLocal)
 		defer l.Log.Debugf("Remove track: %s", t.ID())
@@ -191,6 +196,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 
 		switch message.Event {
 		case "candidate":
+			l.Log.Debugf("Candidate event from client: %s", clientIp)
 			candidate := webrtc.ICECandidateInit{}
 			if err := json.Unmarshal([]byte(message.Data), &candidate); err != nil {
 				l.Log.Errorf("Error parse candidate message: %s", err, message.Data)
@@ -202,6 +208,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 				return
 			}
 		case "answer":
+			l.Log.Debugf("Answer event from client: %s", clientIp)
 			answer := webrtc.SessionDescription{}
 			if err := json.Unmarshal([]byte(message.Data), &answer); err != nil {
 				l.Log.Errorf("Error parse answer json: %s", err, message.Data)
@@ -214,8 +221,9 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 			}
 		case "openshare":
 			{
+				l.Log.Debugf("Openshare event from client: %s, share stream id: %s", clientIp, message.Data)
 				w.sharedStreamId = message.Data
-				w.sendSharedStreamIdToAll(fmt.Sprintf("%v", message.Data))
+				w.sendSharedStreamIdToAll(message.Data)
 				for _, typ := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo} {
 					if _, err := peerConnection.AddTransceiverFromKind(typ, webrtc.RTPTransceiverInit{
 						Direction: webrtc.RTPTransceiverDirectionRecvonly,
@@ -229,10 +237,12 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 			}
 		case "closeshare":
 			{
+				l.Log.Debugf("Closeshare event from client: %s", clientIp)
 				w.sharedStreamId = ""
 				w.signalPeerConnections()
 			}
 		case "updateStreamState":
+			l.Log.Debugf("UpdateStreamState event from client: %s", clientIp)
 			//TODO rewrite json validation
 			streamState := &StreamState{}
 			if err := json.Unmarshal([]byte(message.Data), streamState); err != nil {
@@ -250,6 +260,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 			}
 		case "requestStreamState":
 			{
+				l.Log.Debugf("RequestStreamState event from client: %s", clientIp)
 				requestStreamState := RequestStreamState{}
 				if err := json.Unmarshal([]byte(message.Data), &requestStreamState); err != nil {
 					l.Log.Errorf("Error parse reqstreamstate json: %s", err, message.Data)
@@ -281,7 +292,23 @@ func (w *WebRTCRoutesManager) addTrack(t *webrtc.TrackRemote) *webrtc.TrackLocal
 	w.listLock.Lock()
 	defer func() {
 		w.listLock.Unlock()
-		w.signalPeerConnections()
+		/*if w.sharedStreamId != "" && w.sharedStreamId == t.StreamID() {
+			go func() {
+				l.Log.Debugf("Timeout after shared stream added")
+				w.signalPeerConnections()
+				time.Sleep(time.Second * 5)
+				w.signalPeerConnections()
+			}()
+		} else {
+			// Signal for the new PeerConnection
+			w.signalPeerConnections()
+		}*/
+		go func() {
+			l.Log.Debugf("Timeout after shared stream added")
+			w.signalPeerConnections()
+			time.Sleep(time.Second * 5)
+			w.signalPeerConnections()
+		}()
 	}()
 
 	// Create a new TrackLocal with the same codec as our incoming
@@ -312,7 +339,7 @@ func (w *WebRTCRoutesManager) removeTrack(t *webrtc.TrackLocalStaticRTP) {
 		w.listLock.Unlock()
 		w.signalPeerConnections()
 	}()
-
+	l.Log.Debugf("removeTrack: %s", t.ID())
 	delete(w.trackLocals, t.ID())
 	delete(w.streamsState, t.StreamID())
 }
@@ -328,6 +355,7 @@ func (w *WebRTCRoutesManager) signalPeerConnections() {
 	attemptSync := func() (tryAgain bool) {
 		for i := range w.peerConnections {
 			if w.peerConnections[i].peerConnection.ConnectionState() == webrtc.PeerConnectionStateClosed {
+				l.Log.Debugf("Peer connection is closed for client: %s. Remove it from peer connections list\n", w.peerConnections[i].clientIp)
 				w.peerConnections = append(w.peerConnections[:i], w.peerConnections[i+1:]...)
 				return true // We modified the slice, start from the beginning
 			}
@@ -344,6 +372,7 @@ func (w *WebRTCRoutesManager) signalPeerConnections() {
 
 				// If we have a RTPSender that doesn't map to a existing track remove and signal
 				if _, ok := w.trackLocals[sender.Track().ID()]; !ok {
+					l.Log.Debugf("There is no tracks on server with id: %s. Remove it for client %s\n", sender.Track().ID(), w.peerConnections[i].clientIp)
 					if err := w.peerConnections[i].peerConnection.RemoveTrack(sender); err != nil {
 						return true
 					}
@@ -362,6 +391,7 @@ func (w *WebRTCRoutesManager) signalPeerConnections() {
 			// Add all track we aren't sending yet to the PeerConnection
 			for trackID := range w.trackLocals {
 				if _, ok := existingSenders[trackID]; !ok {
+					l.Log.Debugf("Add track with id: %s to client %s\n", trackID, w.peerConnections[i].clientIp)
 					if _, err := w.peerConnections[i].peerConnection.AddTrack(w.trackLocals[trackID]); err != nil {
 						return true
 					}
@@ -381,7 +411,7 @@ func (w *WebRTCRoutesManager) signalPeerConnections() {
 			if err != nil {
 				return true
 			}
-
+			l.Log.Debugf("Send offer to client: %s", w.peerConnections[i].clientIp)
 			if err = w.peerConnections[i].websocket.WriteJSON(&websocketMessage{
 				Event: "offer",
 				Data:  string(offerString),
@@ -437,6 +467,7 @@ func (w *WebRTCRoutesManager) sendStreamStateToAll(streamState StreamState) {
 }
 
 func (w *WebRTCRoutesManager) sendSharedStreamId(sharedStreamId string, websocket *wsutil.ThreadSafeWsWriter) {
+	l.Log.Debugf("Send sharedStreamId: %s to client: %s", sharedStreamId, websocket.Conn.RemoteAddr())
 	if err := websocket.WriteJSON(&websocketMessage{
 		Event: "sharedStreamId",
 		Data:  sharedStreamId,
