@@ -14,12 +14,14 @@ import WebSocketClient from './websocket/WebSocketClient';
 import { v4 as uuidv4 } from 'uuid';
 import type WebSocketClientListener from './websocket/WebSocketClientListener';
 import type { FabricObject } from 'node_modules/fabric/dist/fabric';
+import MoveObjectTool from './tools/MoveObjectTool';
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
     Draw,
     Delete,
     Line,
+    MoveObject,
     None
 };
 export default class Board implements WebSocketClientListener {
@@ -28,6 +30,7 @@ export default class Board implements WebSocketClientListener {
     private boardMoveTool: BoardMoveTool;
     private drawTool: DrawTool;
     private lineTool: LineTool;
+    private moveObjectTool: MoveObjectTool;
     private deleteTool: DeleteTool;
     private boardScale: BoardScale;
     private boardHistory: BoardHistory
@@ -44,11 +47,12 @@ export default class Board implements WebSocketClientListener {
         this.boardMoveTool = new BoardMoveTool(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
         this.drawTool = new DrawTool(this.canvas);
         this.lineTool = new LineTool(this.canvas);
+        this.moveObjectTool = new MoveObjectTool(this.canvas);
         this.deleteTool = new DeleteTool(this.canvas);
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
-        this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
-        //this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
+        //this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
+        this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
         this.boardHistory = new BoardHistory(this.canvas, this.ws);
         Keyboard.init(this.canvas, this.boardHistory);
         this.ws.addListener(this);
@@ -81,6 +85,8 @@ export default class Board implements WebSocketClientListener {
                         savedObjects.forEach((o) => {
                             o.selectable = false;
                             o.evented = false;
+                            o.objectCaching = false;
+                            o.noScaleCache = true;
                         });
                         this.canvas.renderAll();
                         this.initListeners();
@@ -97,11 +103,20 @@ export default class Board implements WebSocketClientListener {
                 if (objects && objects instanceof Array) {
                     util.enlivenObjects(objects, {
                         reviver: (object, instance) => {
-                            console.trace("add object id: " + (instance as any).id);
-                            this.canvas.add(instance as any);
-                            (instance as FabricObject).selectable = false;
-                            (instance as FabricObject).evented = false;
-                            (instance as FabricObject).addedByOtherCreator = true;
+                            let localObjects = this.canvas.getObjects().filter((obj) => { return obj.id == (instance as any).id; });
+                            let localObject = localObjects[0];
+                            if (localObject) {
+                                console.trace("modify object id: " + localObject.id);
+                                localObject.set({ left: (instance as any).left, top: (instance as any).top });
+                                localObject.setCoords();
+                                this.canvas.renderAll();
+                            } else {
+                                console.trace("add object id: " + (instance as any).id);
+                                this.canvas.add(instance as any);
+                                (instance as FabricObject).selectable = false;
+                                (instance as FabricObject).evented = false;
+                                (instance as FabricObject).addedByOtherCreator = true;
+                            }
                         }
                     });
                 }
@@ -208,15 +223,15 @@ export default class Board implements WebSocketClientListener {
         this.canvas.on<any, any>('board:object:modified', function (options) {
             if (!_self.boardHistory.inProccess()) {
                 var listeners = _self.listenersByEventType.get("board:object:modified");
-                if (options.target.id) {
+                if (options.target.after) {
                     if (listeners) {
                         listeners.forEach(function (listener) {
                             listener(options);
                         });
                     }
-                    _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [options.target.toObject()] }));
+                    _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': options.target.after }));
                 } else {
-                    console.warn("object:modified: object has not id: " + options.target.id + ". Skip event for listeners");
+                    console.warn("object:modified: object has not after . Skip event for listeners");
                 }
             }
         });
@@ -307,6 +322,7 @@ export default class Board implements WebSocketClientListener {
         this.drawTool.inactive();
         this.lineTool.inactive();
         this.deleteTool.inactive();
+        this.moveObjectTool.inactive();
     }
 
     public setMoveAsActiveTool() {
@@ -328,6 +344,11 @@ export default class Board implements WebSocketClientListener {
         this.inactiveAllTool();
         this.activeBoardTool = ActiveBoardTool.Line;
         this.lineTool.active();
+    }
+    public setMoveObjectAsActiveTool() {
+        this.inactiveAllTool();
+        this.activeBoardTool = ActiveBoardTool.MoveObject;
+        this.moveObjectTool.active();
     }
     public undo() {
         this.boardHistory.undo();

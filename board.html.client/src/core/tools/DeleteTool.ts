@@ -45,6 +45,7 @@ export default class DeleteTool implements Tool {
             if (options.target) {
                 console.trace("Object id over (for delete): " + options.target.id);
                 options.target.hasControls = false;
+                options.target.hasBorders = true;
                 options.target.selectable = true;
                 options.target.borderColor = 'red';
                 options.target.hoverCursor = 'pointer'

@@ -120,8 +120,12 @@ export default class BoardHistory {
             } else {
                 this.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': [action.object.id] }));
             }
-        } else {
-            //TODO find object in history
+        } else if (action.type == ActionType.Modify) {
+            if (isUndo) {
+                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': action.object.before }));
+            } else {
+                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': action.object.after }));
+            }
         }
     }
     private save(action?: Action) {
@@ -142,8 +146,18 @@ export default class BoardHistory {
         let objects = this.canvas.getObjects();
         let objectsForSaving: Array<any> = new Array<any>();
         for (let i = 0; i < objects.length; i++) {
-            if (objects[i].id != Grid.id && (!objects[i].addedByOtherCreator || (action && action.object.id == objects[i].id))) {
-                objectsForSaving.push(objects[i].toObject());
+            if (objects[i].id != Grid.id && (!objects[i].addedByOtherCreator
+                || (action && action.type == ActionType.Modify && action.object.after && action.object.after.filter((object: any) => { object.id == objects[i].id; }).length > 0)
+                || (action && action.object.id == objects[i].id))) {
+                if (action && action.type == ActionType.Modify) {
+                    let point = objects[i].calcOCoords();
+                    let myobj = objects[i].toObject();
+                    myobj.left = point.tl.x;
+                    myobj.top = point.tl.y;
+                    objectsForSaving.push(myobj);
+                } else {
+                    objectsForSaving.push(objects[i].toObject());
+                }
             }
         }
         return objectsForSaving;
@@ -174,7 +188,7 @@ export default class BoardHistory {
     }
 
     private processObjectModified(options: any) {
-        if (options.isLocal || !(options.target as FabricObject).addedByOtherCreator) {
+        if (options.isLocal) {
             this.save(new Action(ActionType.Modify, options.target));
         }
     }

@@ -27,6 +27,10 @@ export const useBoardStore = defineStore('board', {
             this.activeBoardTool = ActiveBoardTool.Line;
             this.board?.setLineAsActiveTool();
         },
+        setMoveObjectAsActiveTool() {
+            this.activeBoardTool = ActiveBoardTool.MoveObject;
+            this.board?.setMoveObjectAsActiveTool();
+        },
         undo() {
             this.board?.undo();
             this.updateUndoRedoActivity();

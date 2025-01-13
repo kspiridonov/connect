@@ -49,6 +49,7 @@ export default class BoardScale {
                     height: Math.ceil(this.canvas.getHeight())
                 }
             });
+            this.canvas.requestRenderAll();
         }
     };
     public zoomOut() {
@@ -79,6 +80,7 @@ export default class BoardScale {
                 }
             });
         }
+        this.canvas.requestRenderAll();
     }
 
 }

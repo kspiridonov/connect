@@ -27,6 +27,12 @@
                 icon="mdi-chart-line-variant"></v-icon></v-list-item>
           </template>
         </v-tooltip>
+        <v-tooltip text="Move Objects">
+          <template v-slot:activator="{ props }">
+            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.MoveObject" value="move_object" @click="store.setMoveObjectAsActiveTool" v-bind="props"><v-icon
+                icon="mdi-cursor-move"></v-icon></v-list-item>
+          </template>
+        </v-tooltip>        
         <v-tooltip text="Undo [Ctrl+Z]">
           <template v-slot:activator="{ props }">
             <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="undo" @click="store.undo"
