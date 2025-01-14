@@ -47,16 +47,17 @@ export default class MoveObjectTool implements Tool {
         console.log("selection created");
         this.objectsBeforeModified = this.canvas.getActiveObjects().map((obj) => {
             obj.hasControls = false;
-            if(obj.group){
+            if (obj.group) {
                 obj.group.hasControls = false;
                 obj.group.borderColor = "";
             }
             obj.hasBorders = false;
-            obj.hoverCursor = 'default'
+            obj.hoverCursor = 'pointer'
             let point = obj.calcOCoords();
             let myobj = obj.toObject();
             myobj.left = point.tl.x;
             myobj.top = point.tl.y;
+            delete myobj.addedByOtherCreator;
             return myobj;
         });
         this.canvas.on('object:modified', this.objectModifiedCallback);
@@ -68,10 +69,12 @@ export default class MoveObjectTool implements Tool {
     }
     private proccessObjectModified() {
         var objectsAfterModified = this.canvas.getActiveObjects().map((obj) => {
+            obj.addedByOtherCreator = false;
             let point = obj.calcOCoords();
             let myobj = obj.toObject();
             myobj.left = point.tl.x;
             myobj.top = point.tl.y;
+            delete myobj.addedByOtherCreator;
             return myobj;
         });
         CanvasUtil.fireObjectModified(this.canvas, this.objectsBeforeModified, objectsAfterModified);

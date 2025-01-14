@@ -74,6 +74,23 @@ export default class BoardHistory {
                 }
             });
         }).then(() => {
+             let needToAddObjects: any[] = [];
+             if (action && action.type == ActionType.Modify) {
+                 let beforeObjects = action.object.before as any[];
+                 beforeObjects.forEach((beforeObject) => {
+                     let localObjects = this.canvas.getObjects().filter((obj) => { return obj.id == beforeObject.id; });
+                     if (localObjects.length == 0) {
+                         needToAddObjects.push(beforeObject);
+                     }
+                 });
+             }
+             return util.enlivenObjects(needToAddObjects, {
+                 reviver: (object, instance) => {
+                     console.trace("restore object id: " + (instance as any).id);
+                     this.canvas.add(instance as any);
+                 }
+             });
+        }).then(() => {
             if (action) {
                 this.fireEvent(action, true);
             }

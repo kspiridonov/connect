@@ -77,6 +77,7 @@ export default class Board implements WebSocketClientListener {
                 if (objects && objects instanceof Array) {
                     util.enlivenObjects(objects, {
                         reviver: (object, instance) => {
+                            (instance as any).addedByOtherCreator = false;
                             console.trace("saved object id: " + (instance as any).id);
                             this.canvas.bringObjectToFront(instance as any);
                         }
@@ -217,7 +218,9 @@ export default class Board implements WebSocketClientListener {
                         listener(options);
                     });
                 }
-                _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [options.target.toObject()] }));
+                let obj = options.target.toObject();
+                delete obj.addedByOtherCreator;
+                _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [obj] }));
             }
         });
         this.canvas.on<any, any>('board:object:modified', function (options) {
