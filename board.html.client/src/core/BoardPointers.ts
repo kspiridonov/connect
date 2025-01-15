@@ -1,4 +1,5 @@
 import { Canvas, Circle } from "fabric";
+import Grid from "./Grid";
 
 export default class BoardPointers {
     private canvas: Canvas;
@@ -17,12 +18,15 @@ export default class BoardPointers {
         } else if (options.id) {
             console.debug("Create new pointer with id: " + options.id);
             var newPointer = new Circle({
+                id: Grid.id,
                 top: options.y - this.RADIUS,
                 left: options.x - this.RADIUS,
                 radius: this.RADIUS,
                 fill: this.getRandomColor(),
                 opacity: 0.4
             });
+            newPointer.selectable = false;
+            newPointer.evented = false;
             this.canvas.add(newPointer);
             this.pointersById.set(options.id, newPointer);
             this.canvas.renderAll();
