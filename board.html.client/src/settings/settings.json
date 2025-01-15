@@ -1,6 +1,6 @@
 {
     "mode": "TRACE",
     "canvasId": "canvas-id",
-    "boardWidth": 5000,
-    "boardHeight": 5000
+    "boardWidth": 3000,
+    "boardHeight": 20000
 }

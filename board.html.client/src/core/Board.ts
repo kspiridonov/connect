@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type WebSocketClientListener from './websocket/WebSocketClientListener';
 import type { FabricObject } from 'node_modules/fabric/dist/fabric';
 import MoveObjectTool from './tools/MoveObjectTool';
+import BoardPointers from './BoardPointers';
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
@@ -40,8 +41,12 @@ export default class Board implements WebSocketClientListener {
     private activeBoardTool: ActiveBoardTool = ActiveBoardTool.Move;
     private listenersByEventType = new Map<string, Listener[]>();// Map<eventTYpe,[listener]>
     private ws: WebSocketClient;
+    private mouseMoveCallback: any;
+    private mouseMoveCallbackDebounceTs = 0;
+    private boardPointers: BoardPointers;
     constructor(boardId: string) {
         this.boardId = boardId;
+        this.mouseMoveCallback = this.proccessMouseMove.bind(this);
         this.canvas = new Canvas(Settings.getCanvasId(), { width: Board.getScreenWidth(), height: Board.getScreenHeight() });
         Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
         this.boardMoveTool = new BoardMoveTool(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
@@ -51,6 +56,7 @@ export default class Board implements WebSocketClientListener {
         this.deleteTool = new DeleteTool(this.canvas);
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
+        this.boardPointers = new BoardPointers(this.canvas);
         this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
         //this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
         this.boardHistory = new BoardHistory(this.canvas, this.ws);
@@ -59,12 +65,15 @@ export default class Board implements WebSocketClientListener {
     }
     wsOpened(): void {
         this.ws.sendMessage(JSON.stringify({ 'event': 'getObjects' }));
+        this.canvas.on("mouse:move", this.mouseMoveCallback);
     }
     wsReOpened(): void {
-        //TODO throw new Error('Method not implemented.');
+        this.canvas.off("mouse:move", this.mouseMoveCallback);
+        this.canvas.on("mouse:move", this.mouseMoveCallback);
     }
     wsClosed(): void {
         //TODO throw new Error('Method not implemented.');
+        this.canvas.off("mouse:move", this.mouseMoveCallback);
     }
     wsMessage(message: any): void {
         let msg = JSON.parse(message)
@@ -136,6 +145,15 @@ export default class Board implements WebSocketClientListener {
                         }
                     }
                 }
+                break;
+            }
+            case 'mouseMove': {
+                //console.trace("mouse move event: " + JSON.stringify(msg.objects));
+                this.boardPointers.mouseMove(msg.objects[0]);
+                break;
+            }
+            case 'clientExit': {
+                this.boardPointers.deleteMousePointer(msg.objects[0]);
                 break;
             }
         }
@@ -367,5 +385,12 @@ export default class Board implements WebSocketClientListener {
     }
     public canRedo(): boolean {
         return this.boardHistory.canRedo();
+    }
+    private proccessMouseMove(options: any) {
+        let now = Date.now();
+        if (now - this.mouseMoveCallbackDebounceTs >= 100) {
+            this.mouseMoveCallbackDebounceTs = now;
+            this.ws.sendMessage(JSON.stringify({ 'event': "mouseMove", 'objects': [{ x: options.e.layerX, y: options.e.layerY }] }));
+        }
     }
 }

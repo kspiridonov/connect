@@ -84,7 +84,10 @@ func (b *BoardRoutesManager) websocketHandler(gCtx *gin.Context, boardId string)
 		b.boardInfoById.Store(boardId, boardInfo)
 	}
 	boardInfo.WsByIds.Store(ws.Id, ws)
-	defer boardInfo.WsByIds.Delete(ws.Id)
+	defer (func() {
+		b.sendToOthersClients(ws, &BoardWebsocketMessage{Event: "clientExit", Objects: []any{ws.Id}})
+		boardInfo.WsByIds.Delete(ws.Id)
+	})()
 
 	message := &BoardWebsocketMessage{}
 	for {
@@ -196,7 +199,16 @@ func (b *BoardRoutesManager) websocketHandler(gCtx *gin.Context, boardId string)
 				}
 				ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectsOK", Objects: objects})
 			}
-
+		case "mouseMove":
+			{
+				object := message.Objects[0]
+				if objectMap, ok := object.(map[string]any); ok {
+					objectMap["id"] = ws.Id
+					b.sendToOthersClients(ws, message)
+				} else {
+					l.Log.Warningf("Mouse move: wrong format: %v for ws id: %s, board: %s", object, ws.Id, ws.BoardId)
+				}
+			}
 		}
 	}
 }

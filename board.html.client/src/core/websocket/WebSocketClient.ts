@@ -28,7 +28,7 @@ export default class WebSocketClient {
     }
     public sendMessage(message: string): boolean {
         if (this.opened) {
-            console.trace(`Send message: ${message}`);
+            //console.trace(`Send message: ${message}`);
             this.ws?.send(message);
             return true;
         } else {

@@ -8,10 +8,10 @@ export default class Settings {
     }
 
     static getBoardWidth(): number {
-        return (_settings as any).boardWidth ?? 3000;
+        return (_settings as any).boardWidth ?? 1000;
     }
 
     static getBoardHeight(): number {
-        return (_settings as any).boardHeight ?? 3000;
+        return (_settings as any).boardHeight ?? 6000;
     }
 }
