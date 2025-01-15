@@ -54,9 +54,10 @@ export default class MoveObjectTool implements Tool {
             obj.hasBorders = false;
             obj.hoverCursor = 'pointer'
             let point = obj.calcOCoords();
+            let apoint = obj.getAbsolute()
             let myobj = obj.toObject();
-            myobj.left = point.tl.x;
-            myobj.top = point.tl.y;
+            myobj.left = point.tl.x / this.canvas.getZoom();
+            myobj.top = point.tl.y / this.canvas.getZoom();
             delete myobj.addedByOtherCreator;
             return myobj;
         });
@@ -72,8 +73,8 @@ export default class MoveObjectTool implements Tool {
             obj.addedByOtherCreator = false;
             let point = obj.calcOCoords();
             let myobj = obj.toObject();
-            myobj.left = point.tl.x;
-            myobj.top = point.tl.y;
+            myobj.left = point.tl.x / this.canvas.getZoom();
+            myobj.top = point.tl.y / this.canvas.getZoom();
             delete myobj.addedByOtherCreator;
             return myobj;
         });
