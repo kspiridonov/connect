@@ -1,4 +1,4 @@
-import { Canvas, Circle } from "fabric";
+import { Canvas, Circle, Point } from "fabric";
 import Grid from "./Grid";
 
 export default class BoardPointers {

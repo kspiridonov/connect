@@ -57,8 +57,8 @@ export default class Board implements WebSocketClientListener {
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
         this.boardPointers = new BoardPointers(this.canvas);
-        //this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
-        this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
+        this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
+        //this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
         this.boardHistory = new BoardHistory(this.canvas, this.ws);
         Keyboard.init(this.canvas, this.boardHistory);
         this.ws.addListener(this);
@@ -390,7 +390,7 @@ export default class Board implements WebSocketClientListener {
         let now = Date.now();
         if (now - this.mouseMoveCallbackDebounceTs >= 100) {
             this.mouseMoveCallbackDebounceTs = now;
-            this.ws.sendMessage(JSON.stringify({ 'event': "mouseMove", 'objects': [{ x: options.e.layerX, y: options.e.layerY }] }));
+            this.ws.sendMessage(JSON.stringify({ 'event': "mouseMove", 'objects': [{ x: options.scenePoint.x, y: options.scenePoint.y }] }));
         }
     }
 }
