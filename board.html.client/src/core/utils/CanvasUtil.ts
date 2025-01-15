@@ -14,10 +14,12 @@ export default class CanvasUtil {
         canvas.fire<any>("board:objects:added", { objectsAfter: [object.toObject()], isLocal: isLocal });
 
     }
-    static fireObjectRemoved(canvas: Canvas, object: any, isLocal: boolean = true) {
+    static fireObjectRemoved(canvas: Canvas, objects: any, isLocal: boolean = true) {
         const store = useBoardStore();
         store.setCanUndo()
-        canvas.fire<any>("board:objects:removed", { objectsBefore: [object], isLocal: isLocal });
+        let _objects = objects;
+        if(!Array.isArray(_objects))_objects = [_objects];
+        canvas.fire<any>("board:objects:removed", { objectsBefore: _objects, isLocal: isLocal });
     }
     static fireObjectModified(canvas: Canvas, objectsBeforeModified: any[] | null, objectsAfterModified: any[] | null, isLocal: boolean = true) {
         const store = useBoardStore();
