@@ -8,20 +8,20 @@ export default class CanvasUtil {
         if (!object.id) {
             object.id = uuidv4();
         } else {
-            console.warn("fireObjectAdded: object already has id: " + object.id + ". Skip fire");
+            console.warn("fireObjectsAdded: object already has id: " + object.id + ". Skip fire");
             return;
         }
-        canvas.fire<any>("board:object:added", { target: object, isLocal: isLocal });
+        canvas.fire<any>("board:objects:added", { objectsAfter: [object.toObject()], isLocal: isLocal });
 
     }
     static fireObjectRemoved(canvas: Canvas, object: any, isLocal: boolean = true) {
         const store = useBoardStore();
         store.setCanUndo()
-        canvas.fire<any>("board:object:removed", { target: object, isLocal: isLocal });
+        canvas.fire<any>("board:objects:removed", { objectsBefore: [object], isLocal: isLocal });
     }
-    static fireObjectModified(canvas: Canvas, objectBeforeModified: any, objectAfterModified: any, isLocal: boolean = true) {
+    static fireObjectModified(canvas: Canvas, objectsBeforeModified: any[] | null, objectsAfterModified: any[] | null, isLocal: boolean = true) {
         const store = useBoardStore();
         store.setCanUndo()
-        canvas.fire<any>("board:object:modified", { target: { before: objectBeforeModified, after: objectAfterModified }, isLocal: isLocal });
+        canvas.fire<any>("board:objects:modified", { objectsBefore: objectsBeforeModified, objectsAfter: objectsAfterModified, isLocal: isLocal });
     }
 }

@@ -26,15 +26,14 @@ export default class BoardHistory {
         this.ws = ws;
     }
     public on() {
-        this.save();
-        this.canvas.on<any, any>('board:object:modified', this.processObjectModifiedBind);
-        this.canvas.on<any, any>('board:object:added', this.processObjectAddedBind);
-        this.canvas.on<any, any>('board:object:removed', this.processObjectRemovedBind);
+        this.canvas.on<any, any>('board:objects:modified', this.processObjectModifiedBind);
+        this.canvas.on<any, any>('board:objects:added', this.processObjectAddedBind);
+        this.canvas.on<any, any>('board:objects:removed', this.processObjectRemovedBind);
     }
     public off() {
-        this.canvas.off<any>('board:object:modified', this.processObjectModifiedBind);
-        this.canvas.off<any>('board:object:added', this.processObjectAddedBind);
-        this.canvas.off<any>('board:object:removed', this.processObjectRemovedBind);
+        this.canvas.off<any>('board:objects:modified', this.processObjectModifiedBind);
+        this.canvas.off<any>('board:objects:added', this.processObjectAddedBind);
+        this.canvas.off<any>('board:objects:removed', this.processObjectRemovedBind);
     }
 
     public undo() {
@@ -45,109 +44,107 @@ export default class BoardHistory {
     };
 
     public canUndo(): boolean {
-        return this.historyIndex >= 1;
+        return this.historyIndex >= 0;
     };
     public canRedo(): boolean {
         return this.historyIndex < this.history.length - 1;
     };
 
     private doUndo() {
-        let objectsAddedByOtherCreator = this.getObjectsAddedByOtherCreator();
-        let action = this.history[this.historyIndex].action;
         if (!this.canUndo()) {
             return;
         }
-        this.historyIndex--;
-        let savedObjects = this.history[this.historyIndex].objects;
-        this.canvas.clear();
-        Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
-        util.enlivenObjects(objectsAddedByOtherCreator, {
-            reviver: (object, instance) => {
-                console.trace("restore object id: " + (instance as any).id);
-                this.canvas.add(instance as any);
-            }
-        }).then(() => {
-            return util.enlivenObjects(savedObjects, {
-                reviver: (object, instance) => {
-                    console.trace("restore object id: " + (instance as any).id);
-                    this.canvas.add(instance as any);
-                }
-            });
-        }).then(() => {
-             let needToAddObjects: any[] = [];
-             if (action && action.type == ActionType.Modify) {
-                 let beforeObjects = action.object.before as any[];
-                 beforeObjects.forEach((beforeObject) => {
-                     let localObjects = this.canvas.getObjects().filter((obj) => { return obj.id == beforeObject.id; });
-                     if (localObjects.length == 0) {
-                         needToAddObjects.push(beforeObject);
-                     }
-                 });
-             }
-             return util.enlivenObjects(needToAddObjects, {
-                 reviver: (object, instance) => {
-                     console.trace("restore object id: " + (instance as any).id);
-                     this.canvas.add(instance as any);
-                 }
-             });
-        }).then(() => {
+        this.canvas.discardActiveObject();
+        let historyItem = this.history[this.historyIndex];
+        let undo: any = null;
+        let action = historyItem.action;
+        if (!action) {
+            console.warn("Can't undo: action not defined. Skip");
+            return;
+        }
+        if (action.type == ActionType.Add) {
+            undo = this.undoAdd.bind(this);
+        } else if (action.type == ActionType.Remove) {
+            undo = this.undoRemove.bind(this);
+        } else if (action.type == ActionType.Modify) {
+            undo = this.undoModify.bind(this);
+        }
+
+        undo(historyItem).then(() => {
             if (action) {
-                this.fireEvent(action, true);
+                this.fireEvent(historyItem, true);
             }
         });
+        this.historyIndex--;
     }
     private doRedo() {
-        let objectsAddedByOtherCreator = this.getObjectsAddedByOtherCreator();
         if (!this.canRedo()) {
             return;
         }
+        this.canvas.discardActiveObject();
         this.historyIndex++;
-        let action = this.history[this.historyIndex].action;
-        let savedObjects = this.history[this.historyIndex].objects;
-        this.canvas.clear();
-        Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
-        util.enlivenObjects(objectsAddedByOtherCreator, {
-            reviver: (object, instance) => {
-                console.trace("restore object id: " + (instance as any).id);
-                this.canvas.add(instance as any);
-            }
-        }).then(() => {
-            return util.enlivenObjects(savedObjects, {
-                reviver: (object, instance) => {
-                    console.trace("restore object id: " + (instance as any).id);
-                    this.canvas.add(instance as any);
-                }
-            });
-        }).then(() => {
+        let historyItem = this.history[this.historyIndex];
+        let redo: any = null;
+        let action = historyItem.action;
+        if (!action) {
+            console.warn("Can't redo: action not defined. Skip");
+            return;
+        }
+        if (action.type == ActionType.Add) {
+            redo = this.redoAdd.bind(this);
+        } else if (action.type == ActionType.Remove) {
+            redo = this.redoRemove.bind(this);
+        } else if (action.type == ActionType.Modify) {
+            redo = this.redoModify.bind(this);
+        }
+
+        redo(historyItem).then(() => {
             if (action) {
-                this.fireEvent(action, false);
+                this.fireEvent(historyItem, false);
             }
         });
     }
-    private fireEvent(action: Action, isUndo: boolean) {
-        if (action.type == ActionType.Add) {
+    private fireEvent(historyItem: HistoryItem, isUndo: boolean) {
+        let action = historyItem.action;
+
+        if (action?.type == ActionType.Add) {
             if (isUndo) {
-                this.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': [action.object.id] }));
+                if (historyItem.objectsAfter) {
+                    let objectsIdForDelete = Array<string>();
+                    historyItem.objectsAfter.forEach((object) => {
+                        objectsIdForDelete.push(object.id);
+                    });
+                    this.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': objectsIdForDelete }));
+                } else {
+                    console.warn("Can't undo add: objectsAfter undefined. Skip");
+                }
             } else {
-                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [action.object] }));
+                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': historyItem.objectsAfter }));
             }
-        } else if (action.type == ActionType.Remove) {
+        } else if (action?.type == ActionType.Remove) {
             if (isUndo) {
-                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [action.object] }));
+                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': historyItem.objectsBefore }));
             } else {
-                this.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': [action.object.id] }));
+                if (historyItem.objectsBefore) {
+                    let objectsIdForDelete = Array<string>();
+                    historyItem.objectsBefore.forEach((object) => {
+                        objectsIdForDelete.push(object.id);
+                    });
+                    this.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': objectsIdForDelete }));
+                } else {
+                    console.warn("Can't undo remove: objectsBefore undefined. Skip");
+                }
             }
-        } else if (action.type == ActionType.Modify) {
+        } else if (action?.type == ActionType.Modify) {
             if (isUndo) {
-                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': action.object.before }));
+                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': historyItem.objectsBefore }));
             } else {
-                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': action.object.after }));
+                this.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': historyItem.objectsAfter }));
             }
         }
     }
-    private save(action?: Action) {
-        let objectForSavingInHistory = this.getObjectsForSavingInHistory(action);
-        if (this.historyIndex + 1 <= this.history.length) {
+    private save(historyItem: HistoryItem) {
+        if (this.historyIndex != -1 && this.historyIndex + 1 <= this.history.length) {
             this.history.length = this.historyIndex + 1;
         }
         if (this.historyIndex == this.MAX_HIST_ITEMS) {
@@ -155,63 +152,139 @@ export default class BoardHistory {
         } else {
             this.historyIndex++;
         }
-        console.debug(`save. objectForSavingInHistory.length: ${objectForSavingInHistory.length}, historyIndex: ${this.historyIndex}`);
-        this.history[this.historyIndex] = new HistoryItem(objectForSavingInHistory, action);
-    }
-
-    private getObjectsForSavingInHistory(action?: Action): Array<any> {
-        let objects = this.canvas.getObjects();
-        let objectsForSaving: Array<any> = new Array<any>();
-        for (let i = 0; i < objects.length; i++) {
-            if (objects[i].id != Grid.id && (!objects[i].addedByOtherCreator
-                || (action && action.type == ActionType.Modify && action.object.after && action.object.after.filter((object: any) => { object.id == objects[i].id; }).length > 0)
-                || (action && action.object.id == objects[i].id))) {
-                if (action && action.type == ActionType.Modify) {
-                    let point = objects[i].calcOCoords();
-                    let myobj = objects[i].toObject();
-                    myobj.left = point.tl.x;
-                    myobj.top = point.tl.y;
-                    objectsForSaving.push(myobj);
-                } else {
-                    objectsForSaving.push(objects[i].toObject());
-                }
-            }
-        }
-        return objectsForSaving;
-    }
-
-    private getObjectsAddedByOtherCreator(): Array<any> {
-        let objects = this.canvas.getObjects();
-        let objectsAddedByOtherCreator: Array<any> = new Array<any>();
-        for (let i = 0; i < objects.length; i++) {
-            if (objects[i].addedByOtherCreator) {
-                objectsAddedByOtherCreator.push(objects[i].toObject());
-            }
-        }
-        return objectsAddedByOtherCreator;
+        console.debug(`save. Action: ${historyItem.action?.type} historyIndex: ${this.historyIndex}, objectsBefore: ${JSON.stringify(historyItem.objectsBefore)}, objectsAfter: ${JSON.stringify(historyItem.objectsAfter)}`);
+        this.history[this.historyIndex] = historyItem;
     }
 
 
     private processObjectAdded(options: any) {
-        if (options.isLocal || !(options.target as FabricObject).addedByOtherCreator) {
-            this.save(new Action(ActionType.Add, options.target.toObject()));
+        if (options.isLocal) {
+            this.save(new HistoryItem(options.objectsBefore, options.objectsAfter, new Action(ActionType.Add)));
         }
     }
 
     private processObjectRemoved(options: any) {
-        if (options.isLocal || !(options.target as FabricObject).addedByOtherCreator) {
-            this.save(new Action(ActionType.Remove, options.target));
+        if (options.isLocal) {
+            this.save(new HistoryItem(options.objectsBefore, options.objectsAfter, new Action(ActionType.Remove)));
         }
     }
 
     private processObjectModified(options: any) {
         if (options.isLocal) {
-            this.save(new Action(ActionType.Modify, options.target));
+            this.save(new HistoryItem(options.objectsBefore, options.objectsAfter, new Action(ActionType.Modify)));
         }
     }
 
     public inProccess() {
         return this.proccess;
+    }
+
+    private undoAdd(historyItem: HistoryItem) {
+        let objectsAfter = historyItem.objectsAfter;
+        if (!objectsAfter) {
+            console.warn("Can't undo add: objectsAfter is undefined. Skip");
+            return;
+        }
+        objectsAfter.forEach((object) => {
+            let localObject = this.findObjectOnCanvasById(object.id);
+            if (localObject) {
+                this.canvas.remove(localObject);
+            } else {
+                console.warn("Can't undo add: object with id " + object.id + " not present on canvas");
+            }
+        });
+        return Promise.resolve();
+    }
+    private redoAdd(historyItem: HistoryItem) {
+        let objectsAfter = historyItem.objectsAfter;
+        if (!objectsAfter) {
+            console.warn("Can't redo add: objectsAfter is undefined. Skip");
+            return;
+        }
+        return util.enlivenObjects(objectsAfter, {
+            reviver: (object, instance) => {
+                console.trace("redo add: object with id: " + (instance as any).id);
+                this.canvas.add(instance as any);
+            }
+        });
+    }
+
+    private undoRemove(historyItem: HistoryItem) {
+        let objectsBefore = historyItem.objectsBefore;
+        if (!objectsBefore) {
+            console.warn("Can't undo remove: objectsBefore is undefined. Skip");
+            return;
+        }
+        return util.enlivenObjects(objectsBefore, {
+            reviver: (object, instance) => {
+                console.trace("undo remove: object with id: " + (instance as any).id);
+                this.canvas.add(instance as any);
+            }
+        });
+    }
+    private redoRemove(historyItem: HistoryItem) {
+        let objectsBefore = historyItem.objectsBefore;
+        if (!objectsBefore) {
+            console.warn("Can't redo remove: objectsAfter is undefined. Skip");
+            return;
+        }
+        objectsBefore.forEach((object) => {
+            let localObject = this.findObjectOnCanvasById(object.id);
+            if (localObject) {
+                this.canvas.remove(localObject);
+            } else {
+                console.warn("Can't redo remove: object with id " + object.id + " not present on canvas");
+            }
+        });
+        return Promise.resolve();
+    }
+
+    private undoModify(historyItem: HistoryItem) {
+        let objectsBefore = historyItem.objectsBefore;
+        if (!objectsBefore) {
+            console.warn("Can't undo modify: objectsBefore is undefined. Skip");
+            return;
+        }
+        return util.enlivenObjects(objectsBefore, {
+            reviver: (object, instance) => {
+                console.trace("undo modify: object with id: " + (instance as any).id);
+                let localObject = this.findObjectOnCanvasById((instance as any).id);
+                if (localObject) {
+                    console.trace("modify object id: " + localObject.id);
+                    localObject.set({ left: (instance as any).left, top: (instance as any).top });
+                    localObject.setCoords();
+                    this.canvas.renderAll();
+                }
+            }
+        });
+    }
+
+    private redoModify(historyItem: HistoryItem) {
+        let objectsAfter = historyItem.objectsAfter;
+        if (!objectsAfter) {
+            console.warn("Can't redo modify: objectsAfter is undefined. Skip");
+            return;
+        }
+        return util.enlivenObjects(objectsAfter, {
+            reviver: (object, instance) => {
+                console.trace("redo modify: object with id: " + (instance as any).id);
+                let localObject = this.findObjectOnCanvasById((instance as any).id);
+                if (localObject) {
+                    console.trace("modify object id: " + localObject.id);
+                    localObject.set({ left: (instance as any).left, top: (instance as any).top });
+                    localObject.setCoords();
+                    this.canvas.renderAll();
+                }
+            }
+        });
+    }
+
+    private findObjectOnCanvasById(id: string): any {
+        let localObjects = this.canvas.getObjects().filter((obj) => {
+            //console.debug("OBJ.ID: " + obj.id);
+            return obj.id == id;
+        });
+        return localObjects[0];
     }
 
 }

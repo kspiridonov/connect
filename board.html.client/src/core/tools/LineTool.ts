@@ -58,7 +58,7 @@ export default class LineTool implements Tool {
             (this.line as any).isTmp = false;
             this.line.dirty = true;
             this.line.setCoords();
-            CanvasUtil.fireObjectAdded(this.canvas,this.line);
+            CanvasUtil.fireObjectAdded(this.canvas, this.line);
             this.isDown = false;
             this.line = null;
         }

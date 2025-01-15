@@ -210,47 +210,50 @@ export default class Board implements WebSocketClientListener {
                 });
             }
         });
-        this.canvas.on<any, any>('board:object:added', function (options) {
+        this.canvas.on<any, any>('board:objects:added', function (options) {
             if (!_self.boardHistory.inProccess()) {
-                var listeners = _self.listenersByEventType.get("board:object:added");
+                var listeners = _self.listenersByEventType.get("board:objects:added");
                 if (listeners) {
                     listeners.forEach(function (listener) {
                         listener(options);
                     });
                 }
-                let obj = options.target.toObject();
-                delete obj.addedByOtherCreator;
-                _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': [obj] }));
+                _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': options.objectsAfter }));
             }
         });
-        this.canvas.on<any, any>('board:object:modified', function (options) {
+        this.canvas.on<any, any>('board:objects:modified', function (options) {
             if (!_self.boardHistory.inProccess()) {
-                var listeners = _self.listenersByEventType.get("board:object:modified");
-                if (options.target.after) {
+                var listeners = _self.listenersByEventType.get("board:objects:modified");
+                if (options.objectsAfter) {
                     if (listeners) {
                         listeners.forEach(function (listener) {
                             listener(options);
                         });
                     }
-                    _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': options.target.after }));
+                    _self.ws.sendMessage(JSON.stringify({ 'event': "saveObjects", 'objects': options.objectsAfter }));
                 } else {
-                    console.warn("object:modified: object has not after . Skip event for listeners");
+                    console.warn("objects:modified: objectsAfter not defined . Skip event for listeners");
                 }
             }
         });
-        this.canvas.on<any, any>('board:object:removed', function (options) {
+        this.canvas.on<any, any>('board:objects:removed', function (options) {
             if (!_self.boardHistory.inProccess()) {
-                var listeners = _self.listenersByEventType.get("board:object:removed");
-                if (options.target.id) {
+                var listeners = _self.listenersByEventType.get("board:objects:removed");
+                if (options.objectsBefore) {
                     if (listeners) {
                         listeners.forEach(function (listener) {
                             listener(options);
                         });
                     }
-                    _self.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': [options.target.id] }));
+                    let idsForDelete = Array<string>();
+                    options.objectsBefore.forEach((object: any) => {
+                        idsForDelete.push(object.id);
+                    });
+                    _self.ws.sendMessage(JSON.stringify({ 'event': "deleteObjects", 'objects': idsForDelete }));
                 } else {
-                    console.warn("object:removed: object has not id: " + options.target.toObject() + ". Skip event for listeners");
+                    console.warn("objects:removed: objectsAfter not defined . Skip event for listeners");
                 }
+
             }
         });
         this.canvas.on('selection:cleared', function (options) {

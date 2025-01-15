@@ -1,10 +1,12 @@
 import type Action from "./Action";
 
 export default class HistoryItem {
-    public objects : Array<any> = new Array<any>();
+    public objectsBefore?: Array<any>;
+    public objectsAfter?: Array<any>;
     public action?: Action;
-    constructor(objects : Array<any>,action?: Action){
-        this.objects = objects;
+    constructor(objectsBefore?: Array<any>, objectsAfter?: Array<any>, action?: Action) {
+        this.objectsBefore = objectsBefore;
+        this.objectsAfter = objectsAfter;
         this.action = action;
     }
 }

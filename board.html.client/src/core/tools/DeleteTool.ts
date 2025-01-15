@@ -37,7 +37,7 @@ export default class DeleteTool implements Tool {
     private proccessMouseDown(options: any) {
         if (options.target != null) {
             this.canvas.remove(options.target);
-            CanvasUtil.fireObjectRemoved(this.canvas,options.target);
+            CanvasUtil.fireObjectRemoved(this.canvas, options.target.toObject());
         }
     }
     private proccessMouseOver(options: any) {

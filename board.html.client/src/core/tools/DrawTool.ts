@@ -22,11 +22,12 @@ export default class DrawTool implements Tool {
         this.canvas.off('path:created', this.pathCreatedCallback);
     }
     private proccessPathCreated(options: any) {
+        let obj = options.path;
         if (options.path instanceof Path) {
             options.path.selectable = false;
             options.path.evented = false;
         }
-        CanvasUtil.fireObjectAdded(this.canvas,options.path);
+        CanvasUtil.fireObjectAdded(this.canvas, options.path);
         console.debug("Path created");
     }
 
