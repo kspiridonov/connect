@@ -1,8 +1,9 @@
 import { Canvas } from "fabric";
 import type BoardHistory from "./history/BoardHistory";
+import type BoardMoveTool from "./tools/BoardMoveTool";
 
 export default class Keyboard {
-    static init(canvas: Canvas, boardHistory: BoardHistory) {
+    static init(canvas: Canvas, boardHistory: BoardHistory, boardMoveTool: BoardMoveTool) {
         var processKeys = function (evt: any) {
             evt = evt || window.event;
 
@@ -16,6 +17,8 @@ export default class Keyboard {
                 if (activeObject) {
                     let a = activeObject.get('left') - movementDelta;
                     activeObject.set('left', a);
+                } else {
+                    boardMoveTool.moveBoard(10, 0);
                 }
 
             } else if (evt.keyCode === 39) {
@@ -24,6 +27,8 @@ export default class Keyboard {
                 if (activeObject) {
                     let a = activeObject.get('left') + movementDelta;
                     activeObject.set('left', a);
+                } else {
+                    boardMoveTool.moveBoard(-10, 0);
                 }
 
 
@@ -33,6 +38,8 @@ export default class Keyboard {
                 if (activeObject) {
                     var a = activeObject.get('top') - movementDelta;
                     activeObject.set('top', a);
+                } else {
+                    boardMoveTool.moveBoard(0, 10);
                 }
             } else if (evt.keyCode === 40) {
                 regKeyPressed = true;
@@ -40,6 +47,8 @@ export default class Keyboard {
                 if (activeObject) {
                     let a = activeObject.get('top') + movementDelta;
                     activeObject.set('top', a);
+                } else {
+                    boardMoveTool.moveBoard(0, -10);
                 }
             } else if ((evt.which == 89 || evt.keyCode == 89) && evt.ctrlKey) {
                 boardHistory.redo();

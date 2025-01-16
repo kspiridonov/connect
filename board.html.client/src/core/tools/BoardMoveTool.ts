@@ -44,11 +44,14 @@ export default class BoardMoveTool implements Tool {
         this.canvas.off('mouse:move', this.mouseMoveCallback);
     };
 
-    processMove(options: any) {
+    private processMove(options: any) {
         var mousePointInScene = this.canvas.getPointer(options.e);
-        var currentZoom = this.canvas.getZoom();
         var deltaX = mousePointInScene.x - (this.startX != null ? this.startX : 0);
         var deltaY = mousePointInScene.y - (this.startY != null ? this.startY : 0);
+        this.moveBoard(deltaX, deltaY);
+    }
+    public moveBoard(deltaX: number, deltaY: number) {
+        var currentZoom = this.canvas.getZoom();
         var fixedDeltaX = deltaX;
         var fixedDeltaY = deltaY;
         var boundaries = this.canvas.calcViewportBoundaries();
