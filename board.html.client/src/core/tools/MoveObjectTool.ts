@@ -1,4 +1,4 @@
-import type { Canvas } from "fabric";
+import { util, type Canvas } from "fabric";
 import type Tool from "./Tool";
 import Grid from "../Grid";
 import CanvasUtil from "../utils/CanvasUtil";
@@ -47,18 +47,22 @@ export default class MoveObjectTool implements Tool {
         console.log("selection created");
         this.objectsBeforeModified = this.canvas.getActiveObjects().map((obj) => {
             obj.hasControls = false;
+            let absoluteLeft = obj.left;
+            let absoluteTop = obj.top;
             if (obj.group) {
+                // see https://stackoverflow.com/questions/29829475/how-to-get-the-canvas-relative-position-of-an-object-that-is-in-a-group
+                absoluteLeft = obj.left + obj.group.left + obj.group.width / 2
+                absoluteTop = obj.top + obj.group.top + obj.group.height / 2
                 obj.group.hasControls = false;
                 obj.group.borderColor = "";
             }
             obj.hasBorders = false;
             obj.hoverCursor = 'pointer'
-            let point = obj.calcOCoords();
+
             let apoint = obj.getAbsolute()
             let myobj = obj.toObject();
-            myobj.left = point.tl.x / this.canvas.getZoom();
-            myobj.top = point.tl.y / this.canvas.getZoom();
-            delete myobj.addedByOtherCreator;
+            myobj.left = absoluteLeft
+            myobj.top = absoluteTop
             return myobj;
         });
         this.canvas.on('object:modified', this.objectModifiedCallback);
@@ -70,12 +74,23 @@ export default class MoveObjectTool implements Tool {
     }
     private proccessObjectModified() {
         var objectsAfterModified = this.canvas.getActiveObjects().map((obj) => {
-            obj.addedByOtherCreator = false;
-            let point = obj.calcOCoords();
+            obj.hasControls = false;
+            let absoluteLeft = obj.left;
+            let absoluteTop = obj.top;
+            if (obj.group) {
+                // see https://stackoverflow.com/questions/29829475/how-to-get-the-canvas-relative-position-of-an-object-that-is-in-a-group
+                absoluteLeft = obj.left + obj.group.left + obj.group.width / 2
+                absoluteTop = obj.top + obj.group.top + obj.group.height / 2
+                obj.group.hasControls = false;
+                obj.group.borderColor = "";
+            }
+            obj.hasBorders = false;
+            obj.hoverCursor = 'pointer'
+
+            let apoint = obj.getAbsolute()
             let myobj = obj.toObject();
-            myobj.left = point.tl.x / this.canvas.getZoom();
-            myobj.top = point.tl.y / this.canvas.getZoom();
-            delete myobj.addedByOtherCreator;
+            myobj.left = absoluteLeft
+            myobj.top = absoluteTop
             return myobj;
         });
         CanvasUtil.fireObjectModified(this.canvas, this.objectsBeforeModified, objectsAfterModified);

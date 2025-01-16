@@ -58,6 +58,7 @@ export default class BoardScale {
             this.canvas.absolutePan(new Point(0, 0));
         }
         var zoomFactor = this.canvas.getZoom() / 1.1;
+        console.trace("Zoom factor: " + zoomFactor);
         if (zoomFactor < this.minZoomFactor) {
             this.canvas.zoomToPoint(this.SCALE_POINT, this.minZoomFactor);
             if (this.RESIZE_CANVAS) {
