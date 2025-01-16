@@ -32,7 +32,20 @@
             <v-list-item :active="store.activeBoardTool == ActiveBoardTool.MoveObject" value="move_object" @click="store.setMoveObjectAsActiveTool" v-bind="props"><v-icon
                 icon="mdi-cursor-move"></v-icon></v-list-item>
           </template>
-        </v-tooltip>        
+        </v-tooltip>     
+        <v-menu offset-y>
+        <template v-slot:activator="{props}">
+          <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="move_object" v-bind:="props"><div :style="{backgroundColor: store.color}">&nbsp;</div></v-list-item> 
+        </template>
+        <v-color-picker
+        value="#7417BE"
+        v-model="store.color"
+        hide-canvas 
+        hide-inputs 
+        show-swatches
+        class="mx-auto"
+      ></v-color-picker>
+      </v-menu>   
         <v-tooltip text="Undo [Ctrl+Z]">
           <template v-slot:activator="{ props }">
             <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="undo" @click="store.undo"
@@ -62,5 +75,6 @@
 <script lang="ts" setup>
 import { useBoardStore } from '@/stores/board';
 import { ActiveBoardTool } from '@/core/Board';
+import { ref } from 'vue';
 const store = useBoardStore();
 </script>

@@ -4,7 +4,7 @@ export const useBoardStore = defineStore('board', {
     state: () => {
         return {
             board: null as Board | null,
-
+            color: "#233f80",
             activeBoardTool: ActiveBoardTool.Move,
             canUndo: false,
             canRedo: false

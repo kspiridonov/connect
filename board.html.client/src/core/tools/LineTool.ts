@@ -1,6 +1,7 @@
 import { Line, type Canvas } from "fabric";
 import type Tool from "./Tool";
 import CanvasUtil from "../utils/CanvasUtil";
+import { useBoardStore } from "@/stores/board";
 
 export default class LineTool implements Tool {
     private canvas: Canvas;
@@ -9,6 +10,7 @@ export default class LineTool implements Tool {
     private mouseMoveCallback: any;
     private line: Line | null = null;
     private isDown = false;
+    private store = useBoardStore();
     constructor(canvas: Canvas) {
         this.canvas = canvas;
         this.mouseDownCallback = this.proccessMouseDown.bind(this);
@@ -30,13 +32,13 @@ export default class LineTool implements Tool {
         this.isDown = true;
         var pointer = this.canvas.getPointer(options.e);
         this.line = new Line([pointer.x, pointer.y, pointer.x, pointer.y], {
-            stroke: '#233f80',
+            stroke: this.store.color,
             strokeWidth: 3,
             hasControls: false,
             hasBorders: false,
             lockMovementX: false,
             lockMovementY: false,
-            hoverCursor: 'default',
+            hoverCursor: 'cell',
             selectable: false,
             isTmp: true
         });
