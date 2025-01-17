@@ -59,7 +59,6 @@ export default class MoveObjectTool implements Tool {
             obj.hasBorders = false;
             obj.hoverCursor = 'pointer'
 
-            let apoint = obj.getAbsolute()
             let myobj = obj.toObject();
             myobj.left = absoluteLeft
             myobj.top = absoluteTop
@@ -87,7 +86,6 @@ export default class MoveObjectTool implements Tool {
             obj.hasBorders = false;
             obj.hoverCursor = 'pointer'
 
-            let apoint = obj.getAbsolute()
             let myobj = obj.toObject();
             myobj.left = absoluteLeft
             myobj.top = absoluteTop
