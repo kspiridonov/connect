@@ -27,59 +27,91 @@ export default class BoardScale {
             document.addEventListener(mousewheelevt, function (e: any) {
                 var detail = e.detail ? e.detail : e.wheelDelta;
                 if (detail > 0) {
-                    _self.zoomIn();
+                    _self.zoomIn({ x: e.x, y: e.y });
                 }
                 else {
-                    _self.zoomOut();
+                    _self.zoomOut({ x: e.x, y: e.y });
                 }
             }, false);
         }
         this.RESIZE_CANVAS = RESIZE_CANVAS ? true : false;
     }
 
-    public zoomIn() {
+    public zoomIn(mousePoint: any) {
+        this.SCALE_POINT = new Point(mousePoint.x, mousePoint.y);
         this.canvas.zoomToPoint(this.SCALE_POINT, this.canvas.getZoom() * 1.1);
-        if (this.RESIZE_CANVAS) {
-            this.canvas.setWidth(this.canvas.getWidth() * 1.1)
-            this.canvas.setHeight(this.canvas.getHeight() * 1.1);
-            this.canvas.calcOffset();
-            this.canvas.fire<any>("canvas:resize", {
-                target: {
-                    width: Math.ceil(this.canvas.getWidth()),
-                    height: Math.ceil(this.canvas.getHeight())
-                }
-            });
-            this.canvas.requestRenderAll();
-        }
-    };
-    public zoomOut() {
         var boundaries = this.canvas.calcViewportBoundaries();
-        if (boundaries.br.x >= this.boardWidth || boundaries.br.y >= this.boardHeight) {
-            this.canvas.absolutePan(new Point(0, 0));
+        let viewoprtTransform = this.canvas.viewportTransform;
+        console.log("boundaries: " + JSON.stringify(boundaries));
+        let x = -1 * viewoprtTransform[4];
+        let y = -1 * viewoprtTransform[5];
+        let needPan = false;
+        if (boundaries.tl.x < 0 && boundaries.tl.y < 0) {
+            needPan = true;
+            x = 0;
+            y = 0;
+        } else if (boundaries.tl.x < 0) {
+            needPan = true;
+            x = 0;
+        } else if (boundaries.tl.y < 0) {
+            needPan = true;
+            y = 0;
         }
+        if (boundaries.br.x >= this.boardWidth && boundaries.br.y >= this.boardHeight) {
+            needPan = true;
+            x = 0;
+            y = 0;
+        } else if (boundaries.br.x >= this.boardWidth) {
+            needPan = true;
+            x = 0;
+        } else if (boundaries.br.y >= this.boardHeight) {
+            needPan = true;
+            y = 0;
+        }
+        if(needPan){
+            this.canvas.absolutePan(new Point(x, y));
+        }
+        this.canvas.requestRenderAll();
+    };
+    public zoomOut(mousePoint: any) {
+        this.SCALE_POINT = new Point(mousePoint.x, mousePoint.y);
         var zoomFactor = this.canvas.getZoom() / 1.1;
         console.trace("Zoom factor: " + zoomFactor);
         if (zoomFactor < this.minZoomFactor) {
             this.canvas.zoomToPoint(this.SCALE_POINT, this.minZoomFactor);
-            if (this.RESIZE_CANVAS) {
-                this.canvas.setWidth(this.screenWidth);
-                this.canvas.setHeight(this.screenHeight);
-            }
         } else {
             this.canvas.zoomToPoint(this.SCALE_POINT, zoomFactor);
-            if (this.RESIZE_CANVAS) {
-                this.canvas.setWidth(this.canvas.getWidth() / 1.1);
-                this.canvas.setHeight(this.canvas.getHeight() / 1.1);
-            }
         }
-        if (this.RESIZE_CANVAS) {
-            this.canvas.calcOffset();
-            this.canvas.fire<any>("canvas:resize", {
-                target: {
-                    width: Math.ceil(this.canvas.getWidth()),
-                    height: Math.ceil(this.canvas.getHeight())
-                }
-            });
+        var boundaries = this.canvas.calcViewportBoundaries();
+        let viewoprtTransform = this.canvas.viewportTransform;
+        console.log("boundaries: " + JSON.stringify(boundaries));
+        let x = -1 * viewoprtTransform[4];
+        let y = -1 * viewoprtTransform[5];
+        let needPan = false;
+        if (boundaries.tl.x < 0 && boundaries.tl.y < 0) {
+            needPan = true;
+            x = 0;
+            y = 0;
+        } else if (boundaries.tl.x < 0) {
+            needPan = true;
+            x = 0;
+        } else if (boundaries.tl.y < 0) {
+            needPan = true;
+            y = 0;
+        }
+        if (boundaries.br.x >= this.boardWidth && boundaries.br.y >= this.boardHeight) {
+            needPan = true;
+            x = 0;
+            y = 0;
+        } else if (boundaries.br.x >= this.boardWidth) {
+            needPan = true;
+            x = 0;
+        } else if (boundaries.br.y >= this.boardHeight) {
+            needPan = true;
+            y = 0;
+        }
+        if(needPan){
+            this.canvas.absolutePan(new Point(x, y));
         }
         this.canvas.requestRenderAll();
     }
