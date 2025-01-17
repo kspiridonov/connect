@@ -27,6 +27,10 @@ export default class DeleteTool implements Tool {
             if ((objects[i] as any).id != Grid.id) {
                 objects[i].evented = true;
                 objects[i].selectable = true;
+                objects[i].hasBorders = true;
+                objects[i].borderColor = 'red';
+                objects[i].hoverCursor = 'pointer'
+                objects[i].hasControls = false;
             }
         }
         this.canvas.on('mouse:down', this.mouseDownCallback);
@@ -46,12 +50,12 @@ export default class DeleteTool implements Tool {
     private proccessMouseDown(options: any) {
         this.canvas.off('mouse:over', this.mouseOverCallback);
         this.canvas.off('mouse:out', this.mouseOutCallback);
-        this.canvas.discardActiveObject();
-        this.canvas.renderAll();
+        //this.canvas.discardActiveObject();
+        /*this.canvas.renderAll();
         if (options.target != null) {
             this.canvas.remove(options.target);
             CanvasUtil.fireObjectRemoved(this.canvas, options.target.toObject());
-        }
+        }*/
     }
     private proccessMouseUp(options: any) {
         this.canvas.on('mouse:over', this.mouseOverCallback);

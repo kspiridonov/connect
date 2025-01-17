@@ -86,17 +86,16 @@ export default class Board implements WebSocketClientListener {
                 if (objects && objects instanceof Array) {
                     util.enlivenObjects(objects, {
                         reviver: (object, instance) => {
-                            (instance as any).addedByOtherCreator = false;
+                            (instance as any).hasBorders = false;
                             console.trace("saved object id: " + (instance as any).id);
-                            this.canvas.bringObjectToFront(instance as any);
+                            this.canvas.add(instance as any);
                         }
                     }).then(() => {
                         let savedObjects = this.canvas.getObjects();
                         savedObjects.forEach((o) => {
                             o.selectable = false;
                             o.evented = false;
-                            o.objectCaching = false;
-                            o.noScaleCache = true;
+                            o.hasBorders = false;
                         });
                         this.canvas.renderAll();
                         this.initListeners();
@@ -125,7 +124,6 @@ export default class Board implements WebSocketClientListener {
                                 this.canvas.add(instance as any);
                                 (instance as FabricObject).selectable = false;
                                 (instance as FabricObject).evented = false;
-                                (instance as FabricObject).addedByOtherCreator = true;
                             }
                         }
                     });
