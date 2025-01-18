@@ -1,8 +1,8 @@
 <template>
-    <video v-if="isVideoEnabled" :muted="stream.isLocal" :controls="controls" autoplay="true"
+    <video v-show="isVideoEnabled" :muted="stream.isLocal" :controls="controls" autoplay="true"
         :src-object.prop.camel="stream.stream"
         :style="{ width: fullWidth == true ? (100 + '%') : (undefined), height: 100 + '%', background: 'black', borderRadius: 10 + 'px', objectFit: objectFit }"></video>
-    <v-icon v-if="!isVideoEnabled" size="40" icon="mdi-webcam-off" :style="{ width: fullWidth == true ? (100 + '%') : (undefined), height: 100 + '%', background: 'grey', borderRadius: 10 + 'px', objectFit: objectFit }"></v-icon>
+    <v-icon v-show="!isVideoEnabled" size="40" icon="mdi-webcam-off" :style="{ width: fullWidth == true ? (100 + '%') : (undefined), height: 100 + '%', background: 'grey', borderRadius: 10 + 'px', objectFit: objectFit }"></v-icon>
     <div style="text-align: right;" v-if="!isAudioEnabled">
         <v-icon icon="mdi-microphone-off" style="top: -40px;right:5px;z-index: 100;"></v-icon>
     </div>
