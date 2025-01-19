@@ -230,7 +230,7 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 				l.Log.Debugf("Openshare event from client: %s, share stream id: %s", clientIp, message.Data)
 				w.sharedStreamId = message.Data
 				w.sendSharedStreamIdToAll(message.Data)
-				for _, typ := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo} {
+				for _, typ := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo, webrtc.RTPCodecTypeAudio} {
 					if _, err := peerConnection.AddTransceiverFromKind(typ, webrtc.RTPTransceiverInit{
 						Direction: webrtc.RTPTransceiverDirectionRecvonly,
 					}); err != nil {

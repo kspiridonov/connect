@@ -94,7 +94,8 @@ export default class VideoStreamService implements WebSocketClientListener {
                 echoCancellation: true,
                 noiseSuppression: true,
                 frameRate: 20
-            }
+            },
+            audio: true
         }).then(_sharedStream => {
             this.sharedVideoStream = new VideoStream(_sharedStream, true, true);
             _sharedStream.getTracks().forEach(track => {

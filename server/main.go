@@ -11,7 +11,7 @@ import (
 
 func main() {
 	port := 8081
-	logMode := "TRACE"
+	logMode := "INFO"
 	l.Log.SetLogLevel(logMode)
 	l.Log.Infof("Start https server. Server port: %d, log mode: %s", port, logMode)
 	server, err := http_server.NewHttpServer()
