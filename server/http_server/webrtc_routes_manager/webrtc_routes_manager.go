@@ -107,7 +107,17 @@ func (w *WebRTCRoutesManager) websocketHandler(gCtx *gin.Context) {
 	}
 
 	// Create new PeerConnection
-	peerConnection, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	// Define ICE servers
+	iceServers := []webrtc.ICEServer{
+		{
+			URLs: []string{"stun:stun.l.google.com:19302",
+				"stun:stun1.l.google.com:19302",
+				"stun:stun2.l.google.com:19302",
+				"stun:stun3.l.google.com:19302",
+				"stun:stun4.l.google.com:19302"},
+		},
+	}
+	peerConnection, err := webrtc.NewPeerConnection(webrtc.Configuration{ICEServers: iceServers})
 	if err != nil {
 		l.Log.Error("Error to create new peer connection", err)
 		return

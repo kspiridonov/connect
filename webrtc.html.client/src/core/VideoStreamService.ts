@@ -10,6 +10,12 @@ export default class VideoStreamService implements WebSocketClientListener {
     private started: boolean = false;
     private starting: boolean = false;
     private restartTimeout: number | null = null;
+    private iceServers: RTCIceServer[] = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun3.l.google.com:19302' },
+        { urls: 'stun:stun4.l.google.com:19302' }];
     private pc: RTCPeerConnection = new RTCPeerConnection();
     private ws?: WebSocketClient;
     private localVideoStream?: VideoStream;
@@ -174,7 +180,7 @@ export default class VideoStreamService implements WebSocketClientListener {
     }
 
     private initRTCPeerConnection(videoStream: VideoStream) {
-        this.pc = new RTCPeerConnection();
+        this.pc = new RTCPeerConnection({ iceServers: this.iceServers });
         this.pc.ontrack = (event) => {
             if (event.track.kind === 'audio') {
                 return
