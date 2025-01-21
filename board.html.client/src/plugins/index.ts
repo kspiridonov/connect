@@ -13,6 +13,11 @@ import router from '../router'
 import type { App } from 'vue'
 
 export function registerPlugins (app: App) {
+  // Register a global custom directive called `v-blur` that prevents focus
+  app.directive('blur', (el, binding) => {
+    // this will be called for both `mounted` and `updated`
+    el.onfocus = (ev:any) => ev.target.blur()
+  })
   app
     .use(vuetify)
     .use(router)

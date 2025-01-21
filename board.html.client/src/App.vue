@@ -7,7 +7,7 @@
       <v-list density="compact" nav>
         <v-tooltip text="Move Board">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.Move" v-bind="props" value="move"
+            <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.Move" v-bind="props" value="move"
               @click="store.setMoveAsActiveTool">
               <v-icon icon="mdi-hand-wave"></v-icon>
             </v-list-item>
@@ -15,7 +15,7 @@
         </v-tooltip>
         <v-tooltip text="Pencil">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.Draw" value="draw"
+            <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.Draw" value="draw"
               @click="store.setDrawAsActiveTool" v-bind="props">
               <v-icon icon="mdi-pencil"></v-icon>
             </v-list-item>
@@ -23,19 +23,19 @@
         </v-tooltip>
         <v-tooltip text="Line">
           <template v-slot:activator="{ props }">
-            <v-list-item value="line" @click="store.setLineAsActiveTool" v-bind="props"><v-icon
+            <v-list-item v-blur value="line" @click="store.setLineAsActiveTool" v-bind="props"><v-icon
                 icon="mdi-chart-line-variant"></v-icon></v-list-item>
           </template>
         </v-tooltip>
         <v-tooltip text="Move Objects">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.MoveObject" value="move_object" @click="store.setMoveObjectAsActiveTool" v-bind="props"><v-icon
+            <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.MoveObject" value="move_object" @click="store.setMoveObjectAsActiveTool" v-bind="props"><v-icon
                 icon="mdi-cursor-move"></v-icon></v-list-item>
           </template>
         </v-tooltip>     
         <v-menu offset-y>
         <template v-slot:activator="{props}">
-          <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="move_object" v-bind:="props"><div :style="{backgroundColor: store.color}">&nbsp;</div></v-list-item> 
+          <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.None" value="move_object" v-bind:="props"><div :style="{backgroundColor: store.color}">&nbsp;</div></v-list-item> 
         </template>
         <v-color-picker
         value="#7417BE"
@@ -48,19 +48,19 @@
       </v-menu>   
         <v-tooltip text="Undo [Ctrl+Z]">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="undo" @click="store.undo"
+            <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.None" value="undo" @click="store.undo"
               v-bind="props"><v-icon icon="mdi-undo" :color="store.canUndo ? 'black' : 'grey'"></v-icon></v-list-item>
           </template>
         </v-tooltip>
         <v-tooltip text="Redo [Ctrl+Y]">
           <template v-slot:activator="{ props }">
-            <v-list-item :active="store.activeBoardTool == ActiveBoardTool.None" value="redo" @click="store.redo"
+            <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.None" value="redo" @click="store.redo"
               v-bind="props"><v-icon icon="mdi-redo" :color="store.canRedo ? 'black' : 'grey'"></v-icon></v-list-item>
           </template>
         </v-tooltip>
         <v-tooltip text="Delete">
           <template v-slot:activator="{ props }">
-            <v-list-item value="delete" @click="store.setDeleteAsActiveTool" v-bind="props"><v-icon
+            <v-list-item v-blur value="delete" @click="store.setDeleteAsActiveTool" v-bind="props"><v-icon
                 icon="mdi-delete"></v-icon></v-list-item>
           </template>
         </v-tooltip>
