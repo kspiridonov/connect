@@ -32,6 +32,14 @@ export default class BoardScale {
                 else {
                     _self.zoomOut({ x: e.x, y: e.y });
                 }
+                let savedObjects = _self.canvas.getObjects();
+                savedObjects.forEach((o) => {
+                    if(o.isOnScreen()){
+                        o.visible = true;
+                    }else{
+                        o.visible = false;
+                    }
+                });
             }, false);
         }
         this.RESIZE_CANVAS = RESIZE_CANVAS ? true : false;

@@ -63,6 +63,14 @@ export default class BoardMoveTool implements Tool {
         fixedDeltaY = fix.fixedDeltaY;
         var delta = new Point(fixedDeltaX * currentZoom, fixedDeltaY * currentZoom);
         this.canvas.relativePan(delta);
+        let savedObjects = this.canvas.getObjects();
+        savedObjects.forEach((o) => {
+            if(o.isOnScreen()){
+                o.visible = true;
+            }else{
+                o.visible = false;
+            }
+        });
         if (delta.x || delta.y) this.canvas.fire<any>("scene:moved", {});
     }
 

@@ -96,6 +96,9 @@ export default class Board implements WebSocketClientListener {
                             o.selectable = false;
                             o.evented = false;
                             o.hasBorders = false;
+                            if(!o.isOnScreen()){
+                                o.visible = false;
+                            }
                         });
                         this.canvas.renderAll();
                         this.initListeners();
@@ -170,7 +173,7 @@ export default class Board implements WebSocketClientListener {
     }
 
     private calcMinZoomFactor(boardWidth: number, boardHeight: number, screenWidth: number, screenHeight: number): number {
-        return Math.min(screenWidth / boardWidth, screenHeight / boardHeight);
+        return 0.5;
     }
 
     public addObjectAddeddListener(listener: Listener) {
