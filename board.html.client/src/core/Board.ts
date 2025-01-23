@@ -1,4 +1,4 @@
-import { Canvas, util } from 'fabric'; // browser
+import { Canvas, util, config } from 'fabric'; // browser
 import { useWindowSize } from '@vueuse/core'
 import Settings from '@/settings/Settings';
 import { } from './CustomFabricProps'
@@ -16,6 +16,8 @@ import type WebSocketClientListener from './websocket/WebSocketClientListener';
 import type { FabricObject } from 'node_modules/fabric/dist/fabric';
 import MoveObjectTool from './tools/MoveObjectTool';
 import BoardPointers from './BoardPointers';
+import { useDisplay } from 'vuetify'
+
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
     Move,
@@ -96,7 +98,7 @@ export default class Board implements WebSocketClientListener {
                             o.selectable = false;
                             o.evented = false;
                             o.hasBorders = false;
-                            if(!o.isOnScreen()){
+                            if (!o.isOnScreen()) {
                                 o.visible = false;
                             }
                         });
@@ -173,7 +175,12 @@ export default class Board implements WebSocketClientListener {
     }
 
     private calcMinZoomFactor(boardWidth: number, boardHeight: number, screenWidth: number, screenHeight: number): number {
-        return 0.5;
+        const { platform } = useDisplay()
+        if (platform.value.chrome) {
+            return 0.4;
+        } else {
+            return screenWidth / 1600;
+        }
     }
 
     public addObjectAddeddListener(listener: Listener) {

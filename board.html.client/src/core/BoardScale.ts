@@ -22,6 +22,7 @@ export default class BoardScale {
         ////////////////////////////////////////////////////
         this.USE_MOUSE = (USE_MOUSE == undefined || USE_MOUSE == null || USE_MOUSE) ? true : false;
         this.SCALE_POINT = new Point(0, 0);
+        this.canvas.setZoom(screenWidth/1600);
         if (USE_MOUSE) {
             var mousewheelevt = (/Firefox/i.test(navigator.userAgent)) ? "DOMMouseScroll" : "mousewheel";
             document.addEventListener(mousewheelevt, function (e: any) {
