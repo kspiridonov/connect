@@ -43,8 +43,11 @@ export const useBoardStore = defineStore('board', {
             this.canUndo = this.board?.canUndo() ?? false;
             this.canRedo = this.board?.canRedo() ?? false;
         },
-        setCanUndo(){
+        setCanUndo() {
             this.canUndo = true;
+        },
+        doMove() {
+            this.board?.doMove();
         }
     }
 })

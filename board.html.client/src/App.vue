@@ -13,6 +13,12 @@
             </v-list-item>
           </template>
         </v-tooltip>
+        <v-tooltip text="Auto Move Board Down">
+          <template v-slot:activator="{ props }">
+            <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.None" value="move_down" @click="store.doMove" v-bind="props"><v-icon
+                icon="mdi-pan-down"></v-icon></v-list-item>
+          </template>
+        </v-tooltip>                 
         <v-tooltip text="Pencil">
           <template v-slot:activator="{ props }">
             <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.Draw" value="draw"
@@ -32,10 +38,10 @@
             <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.MoveObject" value="move_object" @click="store.setMoveObjectAsActiveTool" v-bind="props"><v-icon
                 icon="mdi-cursor-move"></v-icon></v-list-item>
           </template>
-        </v-tooltip>     
+        </v-tooltip> 
         <v-menu offset-y>
         <template v-slot:activator="{props}">
-          <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.None" value="move_object" v-bind:="props"><div :style="{backgroundColor: store.color}">&nbsp;</div></v-list-item> 
+          <v-list-item v-blur :active="store.activeBoardTool == ActiveBoardTool.None" value="color" v-bind:="props"><div :style="{backgroundColor: store.color}">&nbsp;</div></v-list-item> 
         </template>
         <v-color-picker
         value="#7417BE"

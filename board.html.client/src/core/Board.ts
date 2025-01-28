@@ -17,6 +17,7 @@ import type { FabricObject } from 'node_modules/fabric/dist/fabric';
 import MoveObjectTool from './tools/MoveObjectTool';
 import BoardPointers from './BoardPointers';
 import { useDisplay } from 'vuetify'
+import BoardMoveToFreeSpace from './tools/BoardMoveToFreeSpace';
 
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
@@ -31,6 +32,7 @@ export default class Board implements WebSocketClientListener {
     private boardId: string;
     private canvas: Canvas;
     private boardMoveTool: BoardMoveTool;
+    private boardMoveToFreeSpaceTool: BoardMoveToFreeSpace
     private drawTool: DrawTool;
     private lineTool: LineTool;
     private moveObjectTool: MoveObjectTool;
@@ -52,6 +54,7 @@ export default class Board implements WebSocketClientListener {
         this.canvas = new Canvas(Settings.getCanvasId(), { width: Board.getScreenWidth(), height: Board.getScreenHeight() });
         Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
         this.boardMoveTool = new BoardMoveTool(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
+        this.boardMoveToFreeSpaceTool = new BoardMoveToFreeSpace(this.canvas, this.boardMoveTool);
         this.drawTool = new DrawTool(this.canvas);
         this.lineTool = new LineTool(this.canvas);
         this.moveObjectTool = new MoveObjectTool(this.canvas);
@@ -393,6 +396,9 @@ export default class Board implements WebSocketClientListener {
     }
     public canRedo(): boolean {
         return this.boardHistory.canRedo();
+    }
+    public doMove() {
+        this.boardMoveToFreeSpaceTool.doMove();
     }
     private proccessMouseMove(options: any) {
         let now = Date.now();
