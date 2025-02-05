@@ -36,6 +36,8 @@ type BoardWebsocketMessage struct {
 	Desc    string `json:"desc,omitempty"`
 }
 
+var mu sync.Mutex
+
 func NewBoardRoutesManager() (*BoardRoutesManager, error) {
 	db, err := c.Open("clover-db")
 	if err != nil {
@@ -227,6 +229,8 @@ func (b *BoardRoutesManager) addNewBoard(id string, message *BoardWebsocketMessa
 	if len(message.Objects) == 0 {
 		return nil, errors.New(fmt.Sprintf("Wrong message format. Can't add new board without objects. BoardId: %s", id))
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	doc := document.NewDocument()
 	objectsById := map[string]interface{}{}
 	validObjects := make([]any, 0)
@@ -256,6 +260,8 @@ func (b *BoardRoutesManager) saveObjectsInBoard(boardId string, message *BoardWe
 	if len(message.Objects) == 0 {
 		return nil, errors.New(fmt.Sprintf("Wrong message format. Can't save objects in board without objects. BoardId: %s", boardId))
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	boardDoc, err := b.getBoardById(boardId)
 	if err != nil {
 		return nil, errors.Wrap(err, fmt.Sprintf("Error to get board with id: %s", boardId))
@@ -300,6 +306,8 @@ func (b *BoardRoutesManager) deleteObjectsFromBoard(id string, message *BoardWeb
 	if len(message.Objects) == 0 {
 		return nil, errors.New(fmt.Sprintf("Wrong message format. Can't delete objects in board without any object. BoardId: %s", id))
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	boardDoc, err := b.getBoardById(id)
 	if err != nil {
 		return nil, errors.Wrap(err, fmt.Sprintf("Error to get board with id: %s", id))
