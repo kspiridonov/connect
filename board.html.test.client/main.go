@@ -88,14 +88,23 @@ func writeSymbolsOnBoard(dataFilePath string, c *websocket.Conn) {
 		log.Fatalf("Error to load json: %s", err.Error())
 	}
 	fmt.Printf("Objects loaded from %s\n", dataFilePath)
-	for index, value := range objects {
-		log.Printf("Send object: %d", index)
-		//objectJsonByte, err := json.Marshal(value)
-		if err == nil {
+	for {
+		idsForDelete := []string{}
+		for index, value := range objects {
+			if valueMap, ok := value.(map[string]any); ok {
+				if id, ok := valueMap["id"]; ok {
+					if idString, ok := id.(string); ok {
+						idsForDelete = append(idsForDelete, idString)
+					}
+				}
+			}
+			log.Printf("Send object #: %d", index)
 			message := map[string]any{"event": "saveObjects", "objects": []any{value}}
 			c.WriteJSON(message)
+			time.Sleep(time.Millisecond * 300)
 		}
-		time.Sleep(time.Millisecond * 300)
+		message := map[string]any{"event": "deleteObjects", "objects": idsForDelete}
+		c.WriteJSON(message)
 	}
 }
 
