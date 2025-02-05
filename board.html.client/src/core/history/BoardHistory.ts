@@ -152,7 +152,7 @@ export default class BoardHistory {
         } else {
             this.historyIndex++;
         }
-        console.debug(`save. Action: ${historyItem.action?.type} historyIndex: ${this.historyIndex}, objectsBefore: ${JSON.stringify(historyItem.objectsBefore)}, objectsAfter: ${JSON.stringify(historyItem.objectsAfter)}`);
+        //console.debug(`save. Action: ${historyItem.action?.type} historyIndex: ${this.historyIndex}, objectsBefore: ${JSON.stringify(historyItem.objectsBefore)}, objectsAfter: ${JSON.stringify(historyItem.objectsAfter)}`);
         this.history[this.historyIndex] = historyItem;
     }
 

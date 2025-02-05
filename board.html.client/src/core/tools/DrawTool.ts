@@ -32,15 +32,15 @@ export default class DrawTool implements Tool {
         if (options.path instanceof Path) {
             options.path.selectable = false;
             options.path.evented = false;
+            options.path.hasBorders = false;
+            options.path.hasControls = false;
         }
         CanvasUtil.fireObjectAdded(this.canvas, options.path);
-        console.debug("Path created");
     }
 
     private proccessMouseDown(options: any) {
         if (this.canvas.freeDrawingBrush) {
             this.canvas.freeDrawingBrush.color = this.store.color;
-            this.canvas.renderAll();
         }
     }
 

@@ -62,7 +62,7 @@ export default class Board implements WebSocketClientListener {
         this.boardScale = new BoardScale(this.canvas, this.calcMinZoomFactor(Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight()), Settings.getBoardWidth(), Settings.getBoardHeight(), Board.getScreenWidth(), Board.getScreenHeight(), true, false);
         this.setMoveAsActiveTool();
         this.boardPointers = new BoardPointers(this.canvas);
-        //this.ws = new WebSocketClient(`wss://127.0.0.1:8081/ws/board/${boardId}`);
+        //this.ws = new WebSocketClient(`wss://192.168.3.133:8081/ws/board/${boardId}`);
         this.ws = new WebSocketClient(`wss://${window.location.host}/ws/board/${boardId}`);
         this.boardHistory = new BoardHistory(this.canvas, this.ws);
         Keyboard.init(this.canvas, this.boardHistory, this.boardMoveTool);
@@ -89,23 +89,27 @@ export default class Board implements WebSocketClientListener {
             case 'getObjectsOK': {
                 let objects = msg.objects;
                 if (objects && objects instanceof Array) {
+                    this.canvas.renderOnAddRemove = false;
                     util.enlivenObjects(objects, {
                         reviver: (object, instance) => {
                             (instance as any).hasBorders = false;
-                            console.trace("saved object id: " + (instance as any).id);
+                            //console.trace("saved object id: " + (instance as any).id);
                             this.canvas.add(instance as any);
                         }
                     }).then(() => {
+                        this.canvas.selection = false;
                         let savedObjects = this.canvas.getObjects();
                         savedObjects.forEach((o) => {
                             o.selectable = false;
                             o.evented = false;
                             o.hasBorders = false;
+                            o.hasControls = false;
                             if (!o.isOnScreen()) {
                                 o.visible = false;
                             }
                         });
                         this.canvas.renderAll();
+                        this.canvas.renderOnAddRemove = true;
                         this.initListeners();
                         this.boardHistory.on();
                     });
@@ -118,22 +122,25 @@ export default class Board implements WebSocketClientListener {
             case 'saveObjects': {
                 let objects = msg.objects;
                 if (objects && objects instanceof Array) {
+                    this.canvas.renderOnAddRemove = false;
                     util.enlivenObjects(objects, {
                         reviver: (object, instance) => {
                             let localObjects = this.canvas.getObjects().filter((obj) => { return obj.id == (instance as any).id; });
                             let localObject = localObjects[0];
                             if (localObject) {
-                                console.trace("modify object id: " + localObject.id);
                                 localObject.set({ left: (instance as any).left, top: (instance as any).top });
                                 localObject.setCoords();
-                                this.canvas.renderAll();
                             } else {
-                                console.trace("add object id: " + (instance as any).id);
                                 this.canvas.add(instance as any);
                                 (instance as FabricObject).selectable = false;
                                 (instance as FabricObject).evented = false;
+                                (instance as FabricObject).hasBorders = false;
+                                (instance as FabricObject).hasControls = false;
                             }
                         }
+                    }).then(() => {
+                        this.canvas.renderOnAddRemove = true;
+                        this.canvas.requestRenderAll();
                     });
                 }
                 break;
@@ -141,6 +148,7 @@ export default class Board implements WebSocketClientListener {
             case 'deleteObjects': {
                 let objectsForDelete = msg.objects;
                 if (objectsForDelete && objectsForDelete instanceof Array) {
+                    this.canvas.renderOnAddRemove = false;
                     let objects = this.canvas.getObjects();
                     for (let i = 0; i < objects.length; i++) {
                         let object = objects[i];
@@ -150,6 +158,8 @@ export default class Board implements WebSocketClientListener {
                             }
                         }
                     }
+                    this.canvas.renderOnAddRemove = true;
+                    this.canvas.requestRenderAll();
                 }
                 break;
             }
