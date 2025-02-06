@@ -1,5 +1,6 @@
 import { Canvas, Circle, Point } from "fabric";
 import Grid from "./Grid";
+import CanvasUtil from "./utils/CanvasUtil";
 
 export default class BoardPointers {
     private canvas: Canvas;
@@ -14,7 +15,7 @@ export default class BoardPointers {
         if (pointer) {
             pointer.set({ left: options.x - this.RADIUS, top: options.y - this.RADIUS });
             pointer.setCoords();
-            this.canvas.renderAll();
+            CanvasUtil.requestRenderAll(this.canvas);
         } else if (options.id) {
             console.debug("Create new pointer with id: " + options.id);
             var newPointer = new Circle({
@@ -29,7 +30,7 @@ export default class BoardPointers {
             newPointer.evented = false;
             this.canvas.add(newPointer);
             this.pointersById.set(options.id, newPointer);
-            this.canvas.renderAll();
+            CanvasUtil.requestRenderAll(this.canvas);
         }
     }
     public deleteMousePointer(options: any) {

@@ -18,6 +18,7 @@ import MoveObjectTool from './tools/MoveObjectTool';
 import BoardPointers from './BoardPointers';
 import { useDisplay } from 'vuetify'
 import BoardMoveToFreeSpace from './tools/BoardMoveToFreeSpace';
+import CanvasUtil from './utils/CanvasUtil';
 
 type Listener = (options: any) => void;
 export enum ActiveBoardTool {
@@ -52,6 +53,7 @@ export default class Board implements WebSocketClientListener {
         this.boardId = boardId;
         this.mouseMoveCallback = this.proccessMouseMove.bind(this);
         this.canvas = new Canvas(Settings.getCanvasId(), { width: Board.getScreenWidth(), height: Board.getScreenHeight() });
+        this.canvas.skipTargetFind = true;
         Grid.createGrid(Settings.getBoardWidth(), Settings.getBoardHeight(), this.canvas);
         this.boardMoveTool = new BoardMoveTool(this.canvas, Settings.getBoardWidth(), Settings.getBoardHeight());
         this.boardMoveToFreeSpaceTool = new BoardMoveToFreeSpace(this.canvas, this.boardMoveTool);
@@ -140,7 +142,11 @@ export default class Board implements WebSocketClientListener {
                         }
                     }).then(() => {
                         this.canvas.renderOnAddRemove = true;
-                        this.canvas.requestRenderAll();
+                        CanvasUtil.requestRenderAll(this.canvas);
+                        /*clearTimeout(this.addNewObjectTimer);
+                        this.addNewObjectTimer = setTimeout(() => {
+                            this.canvas.renderAll();
+                        }, 10000)*/
                     });
                 }
                 break;
@@ -159,7 +165,7 @@ export default class Board implements WebSocketClientListener {
                         }
                     }
                     this.canvas.renderOnAddRemove = true;
-                    this.canvas.requestRenderAll();
+                    CanvasUtil.requestRenderAll(this.canvas);
                 }
                 break;
             }
