@@ -16,14 +16,32 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
 )
 
 var addr = "127.0.0.1:8081"
-var path = "/ws/board/443361e6-0d1d-48d8-bc19-8fd3903de6e1"
+var path = "/ws/board/443361e6-0d1d-48d8-bc19-8fd3903de6e5"
 var dataFilePath = "data.json"
+
+type WebSocket struct {
+	mu sync.Mutex
+	c  *websocket.Conn
+}
+
+func (w *WebSocket) WriteMessage(messageType int, data []byte) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.c.WriteMessage(messageType, data)
+}
+
+func (w *WebSocket) WriteJSON(v interface{}) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.c.WriteJSON(v)
+}
 
 func main() {
 	dialer := *websocket.DefaultDialer
@@ -41,6 +59,7 @@ func main() {
 	}
 	defer c.Close()
 
+	ws := &WebSocket{c: c}
 	done := make(chan struct{})
 
 	go func() {
@@ -54,7 +73,8 @@ func main() {
 			log.Printf("recv: %s", message)
 		}
 	}()
-	go writeSymbolsOnBoard(dataFilePath, c)
+	go writeSymbolsOnBoard(dataFilePath, ws)
+	go sendMouseMoveEvents(ws)
 
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -68,7 +88,7 @@ func main() {
 
 			// Cleanly close the connection by sending a close message and then
 			// waiting (with timeout) for the server to close the connection.
-			err := c.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+			err := ws.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
 			if err != nil {
 				log.Println("write close:", err)
 				return
@@ -82,7 +102,7 @@ func main() {
 	}
 }
 
-func writeSymbolsOnBoard(dataFilePath string, c *websocket.Conn) {
+func writeSymbolsOnBoard(dataFilePath string, c *WebSocket) {
 	objects, err := getObjectsFromFile(dataFilePath)
 	if err != nil {
 		log.Fatalf("Error to load json: %s", err.Error())
@@ -101,10 +121,21 @@ func writeSymbolsOnBoard(dataFilePath string, c *websocket.Conn) {
 			log.Printf("Send object #: %d", index)
 			message := map[string]any{"event": "saveObjects", "objects": []any{value}}
 			c.WriteJSON(message)
-			time.Sleep(time.Millisecond * 300)
+			time.Sleep(time.Millisecond * 600)
 		}
 		message := map[string]any{"event": "deleteObjects", "objects": idsForDelete}
 		c.WriteJSON(message)
+	}
+}
+
+func sendMouseMoveEvents(c *WebSocket) {
+	for {
+		for i := 0; i < 100; i++ {
+			coord := map[string]any{"x": 10 + i*10, "y": 10 + i*10}
+			message := map[string]any{"event": "mouseMove", "objects": []any{coord}}
+			c.WriteJSON(message)
+			time.Sleep(time.Millisecond * 30)
+		}
 	}
 }
 
