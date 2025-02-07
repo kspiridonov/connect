@@ -30,7 +30,7 @@ export default class LineTool implements Tool {
     }
     private proccessMouseDown(options: any) {
         this.isDown = true;
-        var pointer = this.canvas.getPointer(options.e);
+        var pointer = this.canvas.getScenePoint(options.e);
         this.line = new Line([pointer.x, pointer.y, pointer.x, pointer.y], {
             stroke: this.store.color,
             strokeWidth: 3,
@@ -47,7 +47,7 @@ export default class LineTool implements Tool {
     private proccessMouseMove(options: any) {
         if (!this.isDown) return;
         if (this.line) {
-            var pointer = this.canvas.getPointer(options.e);
+            var pointer = this.canvas.getScenePoint(options.e);
             this.line.set({
                 x2: pointer.x,
                 y2: pointer.y
