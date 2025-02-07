@@ -19,6 +19,7 @@ export default class DeleteTool implements Tool {
         this.selectionCreatedCallback = this.proccessSelectionCreated.bind(this);
     }
     active(): void {
+        this.canvas.skipTargetFind = false;
         this.canvas.selection = true;
         this.canvas.defaultCursor = 'default';
         this.canvas.isDrawingMode = false;
@@ -40,6 +41,7 @@ export default class DeleteTool implements Tool {
         this.canvas.on('selection:created', this.selectionCreatedCallback);
     }
     inactive(): void {
+        this.canvas.skipTargetFind = true;
         this.canvas.off('mouse:down', this.mouseDownCallback);
         this.canvas.off('mouse:up', this.mouseUpCallback);
         this.canvas.off('mouse:over', this.mouseOverCallback);

@@ -16,6 +16,7 @@ export default class MoveObjectTool implements Tool {
         this.objectModifiedCallback = this.proccessObjectModified.bind(this);
     }
     active(): void {
+        this.canvas.skipTargetFind = false;
         this.canvas.selection = true;
         this.canvas.defaultCursor = 'default';
         this.canvas.isDrawingMode = false;
@@ -30,6 +31,7 @@ export default class MoveObjectTool implements Tool {
         this.canvas.on('selection:cleared', this.selectionClearedCallback);
     }
     inactive(): void {
+        this.canvas.skipTargetFind = true;
         this.canvas.discardActiveObject();
         this.canvas.renderAll();
         this.canvas.off('selection:created', this.selectionCreatedCallback);
