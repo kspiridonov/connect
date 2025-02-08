@@ -18,7 +18,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-const BOARD_COLLECTION_NAME = "boards"
+const BOARD_COLLECTION_NAME_PREFIX = "boards"
 
 type BoardRoutesManager struct {
 	db            *c.DB
@@ -43,13 +43,6 @@ func NewBoardRoutesManager() (*BoardRoutesManager, error) {
 	if err != nil {
 		l.Log.Errorf("Error to init clover db: %s", err, err.Error())
 		return nil, err
-	}
-	hasBoards, err := db.HasCollection("boards")
-	if err != nil {
-		return nil, nil
-	}
-	if !hasBoards {
-		db.CreateCollection(BOARD_COLLECTION_NAME) // create a new collection named "boards"
 	}
 	return &BoardRoutesManager{db: db, boardInfoById: core.NewSyncMap[BoardIdInfo]()}, nil
 }
@@ -164,40 +157,35 @@ func (b *BoardRoutesManager) websocketHandler(gCtx *gin.Context, boardId string)
 			}
 		case "getObjects":
 			{
-				boardDoc, err := b.getBoardById(boardId)
+				boardDocs, err := b.getAllBoardObjectsById(boardId)
 				if err != nil {
 					errMsg := fmt.Sprintf("Error to get board with id: %s, error: %s", boardId, err.Error())
 					l.Log.Error(errMsg, err)
 					ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectsError", Desc: errMsg})
 					break
 				}
-				if boardDoc == nil {
+				if boardDocs == nil {
 					ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectsOK"})
 					break
 				}
-				boardDocJson := &struct {
-					Id             string `clover:"id"`
-					ObjectsByIdStr string `clover:"objectsById"`
-				}{}
-				err = boardDoc.Unmarshal(boardDocJson)
-				if err != nil {
-					errMsg := fmt.Sprintf("Error parse board with id: %s from clover db., error: %s", boardId, err.Error())
-					l.Log.Error(errMsg, err)
-					ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectError", Desc: errMsg})
-					break
-				}
-				objectsById := map[string]map[string]any{}
-				err = json.Unmarshal([]byte(boardDocJson.ObjectsByIdStr), &objectsById)
-				if err != nil {
-					errMsg := fmt.Sprintf("Error parse board.ObjectsById with id: %s from clover db., error: %s", boardId, err.Error())
-					l.Log.Error(errMsg, err)
-					ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectError", Desc: errMsg})
-					break
-				}
 				objects := make([]any, 0)
-				for _, v := range objectsById {
-					l.Log.Tracef("getObjectsOK. Board id: %s, object id: %s", boardId, v["id"])
-					objects = append(objects, v)
+				for _, v := range boardDocs {
+					l.Log.Tracef("getObjectsOK. Board id: %s, object id: %s", boardId, v.Get("id"))
+					data := v.Get("data")
+					if data == nil {
+						l.Log.Errorf("Some objects from board: %s has empty path", err, boardId)
+						continue
+					}
+					if dataStr, ok := data.(string); ok {
+						object := map[string]any{}
+						err = json.Unmarshal([]byte(dataStr), &object)
+						if err != nil {
+							l.Log.Errorf("Can't parse string json to map structure, str: %s", err, dataStr)
+						}
+						objects = append(objects, object)
+					} else {
+						l.Log.Errorf("data property has wrong format for board with id: %s", err, boardId)
+					}
 				}
 				ws.WriteJSON(BoardWebsocketMessage{Event: "getObjectsOK", Objects: objects})
 			}
@@ -216,13 +204,27 @@ func (b *BoardRoutesManager) websocketHandler(gCtx *gin.Context, boardId string)
 }
 
 func (b *BoardRoutesManager) isBoardExists(id string) (bool, error) {
-	foundDocuments, err := b.db.FindAll(query.NewQuery(BOARD_COLLECTION_NAME).Where(query.Field("id").Eq(id)))
-	return len(foundDocuments) != 0, err
+	hasBoards, err := b.db.HasCollection(b.getCollNameById(id))
+	return hasBoards, err
 }
 
-func (b *BoardRoutesManager) getBoardById(id string) (*document.Document, error) {
-	foundDocument, err := b.db.FindFirst(query.NewQuery(BOARD_COLLECTION_NAME).Where(query.Field("id").Eq(id)))
-	return foundDocument, err
+func (b *BoardRoutesManager) isObjectExistsInBoard(boardId, objectId string) (bool, error) {
+	collName := b.getCollNameById(boardId)
+	foundDocument, err := b.db.FindFirst(query.NewQuery(collName).Where(query.Field("id").Eq(objectId)))
+	return foundDocument != nil, err
+}
+
+func (b *BoardRoutesManager) getAllBoardObjectsById(id string) ([]*document.Document, error) {
+	collName := b.getCollNameById(id)
+	exists, err := b.isBoardExists(id)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, nil
+	}
+	documents, err := b.db.FindAll(query.NewQuery(collName))
+	return documents, err
 }
 
 func (b *BoardRoutesManager) addNewBoard(id string, message *BoardWebsocketMessage) ([]any, error) {
@@ -231,14 +233,24 @@ func (b *BoardRoutesManager) addNewBoard(id string, message *BoardWebsocketMessa
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	doc := document.NewDocument()
-	objectsById := map[string]interface{}{}
+	err := b.createNewCollById(id)
+	if err != nil {
+		return nil, err
+	}
 	validObjects := make([]any, 0)
+	docsForInsert := []*document.Document{}
+	collName := b.getCollNameById(id)
 	for _, v := range message.Objects {
 		if vMap, ok := v.(map[string]any); ok {
 			if id, ok := vMap["id"].(string); ok {
-				validObjects = append(validObjects, v)
-				objectsById[id] = v
+				vMapJsonByte, err := json.Marshal(vMap)
+				if err == nil {
+					validObjects = append(validObjects, v)
+					doc := document.NewDocument()
+					doc.Set("id", id)
+					doc.Set("data", string(vMapJsonByte))
+					docsForInsert = append(docsForInsert, doc)
+				}
 			} else {
 				l.Log.Warningf("Try to save wrong object format (id not defined). Skip save this object. Board id: %s, object: %v", id, v)
 			}
@@ -246,13 +258,8 @@ func (b *BoardRoutesManager) addNewBoard(id string, message *BoardWebsocketMessa
 			l.Log.Warningf("Try to save wrong object format (id not defined). Skip save this object. Board id: %s, object: %v", id, v)
 		}
 	}
-	objectsByIdByte, err := json.Marshal(objectsById)
-	if err != nil {
-		return nil, err
-	}
-	doc.Set("id", id)
-	doc.Set("objectsById", string(objectsByIdByte))
-	_, err = b.db.InsertOne(BOARD_COLLECTION_NAME, doc)
+
+	err = b.db.Insert(collName, docsForInsert...)
 	return validObjects, err
 }
 
@@ -262,92 +269,82 @@ func (b *BoardRoutesManager) saveObjectsInBoard(boardId string, message *BoardWe
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	boardDoc, err := b.getBoardById(boardId)
+	exists, err := b.isBoardExists(boardId)
 	if err != nil {
-		return nil, errors.Wrap(err, fmt.Sprintf("Error to get board with id: %s", boardId))
+		return nil, err
 	}
-	objectsByIdFiled := boardDoc.Get("objectsById")
-	if objectsByIdFiled == nil {
-		return nil, errors.Errorf("Board with id: %s has empty objectsById", boardId)
+	if !exists {
+		return nil, errors.New(fmt.Sprintf("Board with id: %s doesn't exist", boardId))
 	}
-	var objectsById map[string]interface{}
 	var validObjects = make([]any, 0)
-	if objectsByIdStr, ok := objectsByIdFiled.(string); ok {
-		err := json.Unmarshal([]byte(objectsByIdStr), &objectsById)
-		if err != nil {
-			return nil, errors.Wrapf(err, "Can't parse to json data from db for board with id: %s", boardId)
-		}
-		for _, v := range message.Objects {
-			if vMap, ok := v.(map[string]any); ok {
-				if id, ok := vMap["id"].(string); ok {
-					validObjects = append(validObjects, v)
-					objectsById[id] = v
+	callName := b.getCollNameById(boardId)
+	for _, v := range message.Objects {
+		if vMap, ok := v.(map[string]any); ok {
+			if id, ok := vMap["id"].(string); ok {
+				validObjects = append(validObjects, v)
+				exists, err := b.isObjectExistsInBoard(boardId, id)
+				if err != nil {
+					l.Log.Errorf("Error to check object existense, boardId: %s", err, boardId)
+					continue
+				}
+				vMapJsonByte, err := json.Marshal(&vMap)
+				if err != nil {
+					l.Log.Errorf("Error convert object to json, board: %s, object id: %s. Skip it\n", err, boardId, id)
+					continue
+				}
+				if exists {
+					updates := make(map[string]interface{})
+					updates["data"] = string(vMapJsonByte)
+					err = b.db.Update(query.NewQuery(callName).Where(query.Field("id").Eq(id)), updates)
+					if err != nil {
+						l.Log.Errorf("Error to update object with id: %s for board: %s", err, id, boardId)
+					}
 				} else {
-					l.Log.Warningf("Try to save wrong object format (id not defined). Skip save this object. Board id: %s, object: %v", boardId, v)
+					doc := document.NewDocument()
+					doc.Set("id", id)
+					doc.Set("data", string(vMapJsonByte))
+					err = b.db.Insert(callName, doc)
+					if err != nil {
+						l.Log.Errorf("Error to insert object with id: %s for board: %s", err, id, boardId)
+					}
 				}
 			} else {
 				l.Log.Warningf("Try to save wrong object format (id not defined). Skip save this object. Board id: %s, object: %v", boardId, v)
 			}
+		} else {
+			l.Log.Warningf("Try to save wrong object format (id not defined). Skip save this object. Board id: %s, object: %v", boardId, v)
 		}
-		objectsByIdStr, err := json.Marshal(&objectsById)
-		if err != nil {
-			return nil, errors.New(fmt.Sprintf("Can't parse to json string. Can't save objects in board without objects. BoardId: %s", boardId))
-		}
-		updates := make(map[string]interface{})
-		updates["objectsById"] = string(objectsByIdStr)
-		err = b.db.Update(query.NewQuery(BOARD_COLLECTION_NAME).Where(query.Field("id").Eq(boardId)), updates)
-		return validObjects, err
-	} else {
-		return nil, errors.Errorf("Wrong field format for board with id: %s", boardId)
 	}
+	return validObjects, err
 }
 
-func (b *BoardRoutesManager) deleteObjectsFromBoard(id string, message *BoardWebsocketMessage) ([]any, error) {
+func (b *BoardRoutesManager) deleteObjectsFromBoard(boardId string, message *BoardWebsocketMessage) ([]any, error) {
 	if len(message.Objects) == 0 {
-		return nil, errors.New(fmt.Sprintf("Wrong message format. Can't delete objects in board without any object. BoardId: %s", id))
+		return nil, errors.New(fmt.Sprintf("Wrong message format. Can't delete objects in board without any object. BoardId: %s", boardId))
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	boardDoc, err := b.getBoardById(id)
-	if err != nil {
-		return nil, errors.Wrap(err, fmt.Sprintf("Error to get board with id: %s", id))
-	}
-	objectsByIdFiled := boardDoc.Get("objectsById")
-	if objectsByIdFiled == nil {
-		return nil, errors.Errorf("Board with id: %s has empty objectsById field", id)
-	}
 	validIds := make([]any, 0)
-	var objectsById map[string]interface{}
-	if objectsByIdStr, ok := objectsByIdFiled.(string); ok {
-		err := json.Unmarshal([]byte(objectsByIdStr), &objectsById)
-		if err != nil {
-			return nil, errors.Wrapf(err, "Can't parse to json data from db for board with id: %s", id)
-		}
-		for _, v := range message.Objects {
-			if id, ok := v.(string); ok {
-				_, ok := objectsById[id]
-				if ok {
-					validIds = append(validIds, id)
-					delete(objectsById, id)
-				}
-			} else {
-				l.Log.Warningf("Try to delete wrong id format (id is not string). Skip this object. Board id: %s, object id: %v", id, v)
+	callName := b.getCollNameById(boardId)
+	for _, v := range message.Objects {
+		if id, ok := v.(string); ok {
+			objectExists, err := b.isObjectExistsInBoard(boardId, id)
+			if err != nil {
+				l.Log.Errorf("Error to check object existense, board id: %s\n", err, boardId)
+				continue
 			}
+			if objectExists {
+				validIds = append(validIds, id)
+			}
+		} else {
+			l.Log.Warningf("Try to delete wrong id format (id is not string). Skip this object. Board id: %s, object id: %v", id, v)
 		}
-		if len(validIds) == 0 {
-			return validIds, nil
-		}
-		objectsByIdStr, err := json.Marshal(&objectsById)
-		if err != nil {
-			return nil, errors.New(fmt.Sprintf("Can't parse to json string. Can't save objects in board without objects. BoardId: %s", id))
-		}
-		updates := make(map[string]interface{})
-		updates["objectsById"] = string(objectsByIdStr)
-		err = b.db.Update(query.NewQuery(BOARD_COLLECTION_NAME).Where(query.Field("id").Eq(id)), updates)
-		return validIds, err
-	} else {
-		return nil, errors.Errorf("Wrong field format for board with id: %s", id)
 	}
+	if len(validIds) == 0 {
+		return validIds, nil
+	}
+	err := b.db.Delete(query.NewQuery(callName).Where(query.Field("id").In(validIds...)))
+	return validIds, err
 }
 
 func (b *BoardRoutesManager) sendToOthersClients(fromWS *ws_util.ThreadSafeWsWriter, message *BoardWebsocketMessage) error {
@@ -362,4 +359,12 @@ func (b *BoardRoutesManager) sendToOthersClients(fromWS *ws_util.ThreadSafeWsWri
 		return true
 	})
 	return nil
+}
+
+func (b *BoardRoutesManager) getCollNameById(id string) string {
+	return BOARD_COLLECTION_NAME_PREFIX + "_" + id
+}
+
+func (b *BoardRoutesManager) createNewCollById(id string) error {
+	return b.db.CreateCollection(b.getCollNameById(id))
 }
