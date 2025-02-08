@@ -2,7 +2,7 @@ import { useBoardStore } from "@/stores/board";
 import type { Canvas } from "fabric";
 import { v4 as uuidv4 } from 'uuid';
 export default class CanvasUtil {
-    static renderTimeoutId = 0;
+    static renderTimeoutId: any = 0;
     static lastRenderTs = 0;
     static fireObjectAdded(canvas: Canvas, object: any, isLocal: boolean = true) {
         const store = useBoardStore();
